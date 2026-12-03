@@ -1,0 +1,20 @@
+# personal data: never commit
+config.json
+prompt.txt
+schedule.json
+chats/
+jobs/
+private/
+vault/
+knowledge/
+# caches, logs, local tooling
+stream/pcache/
+**/.wrangler/
+__pycache__/
+*.pyc
+*.log
+*.out
+*.pid
+*.bak-*
+night80b/
+live/*.app/
