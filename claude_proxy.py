@@ -16,10 +16,10 @@ SYSTEM = ("You are a coding agent running in the user's terminal on their Mac, f
 
 
 PICK = [("pico", "aran/pico"), ("lfm", "aran/pico"), ("mainframe", "aran/mainframe"), ("80b", "aran/mainframe"), ("qwen3-next", "aran/mainframe"), ("jetson", "aran/jetson"), ("coder", "aran/coder"), ("pi-5", "aran/raspberry-pi-5"), ("pi5", "aran/raspberry-pi-5"),
-        ("pi-4", "aran/raspberry-pi-5"), ("pi4", "aran/raspberry-pi-5"), ("pi-3", "aran/raspberry-pi-3"), ("pi3", "aran/raspberry-pi-3"),
+        ("pi-4", "aran/raspberry-pi-5"), ("pi4", "aran/raspberry-pi-5"), ("pi-3", "aran/jetson"), ("pi3", "aran/jetson"),
         ("esp32", "aran/esp32-s3"), ("astra", "aran/jetson"), ("sol", "aran/raspberry-pi-5"), ("terra", "aran/raspberry-pi-5"), ("luna", "aran/esp32-s3"), ("mini", "aran/raspberry-pi-5"), ("nano", "aran/esp32-s3"), ("opus", "aran/jetson"), ("sonnet", "aran/raspberry-pi-5"), ("haiku", "aran/esp32-s3")]
 LIST = [("mainframe", "Mainframe (Qwen3-Next 80B, biggest)"), ("jetson", "Jetson (Qwen 3.6 35B, smartest)"), ("pi-5", "Raspberry Pi 5 (Gemma 4 26B)"),
-        ("pi-3", "Raspberry Pi 3 (gpt-oss 20B)"), ("esp32", "ESP32-S3 (Qwen 3.5 4B, sees images)"), ("pico", "Pico (LFM2 8B, fastest ~110 w/s)")]
+        ("esp32", "ESP32-S3 (Qwen 3.5 4B, sees images)"), ("pico", "Pico (LFM2 8B, fastest ~110 w/s)")]
 def pick(name):
     n = (name or "").lower()
     for k, mid in PICK:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rivet: a local AI app. The UI talks to this server; this server talks to LM Studio
+"""Qwernel: a local AI app. The UI talks to this server; this server talks to LM Studio
 (localhost:1234) and to the tool groups (MCP servers). Everything stays on this Mac."""
 import knowledge
 import urllib.error
@@ -28,11 +28,12 @@ PY = "/usr/bin/python3"
 MODELS = [  # id, label, detail, vision, good at tools, context to load with  (speeds measured 25 Nov 2026, full power)
     ("aran/mainframe", "Mainframe", "Qwen3-Next 80B. Pick for everyday big questions: wide knowledge, long chats, twice as fast as OSS. ~10 GB RAM, ~9 words/s (faster in Fast mode)", False, True, 262144),
     ("aran/jetson", "Jetson", "Qwen 3.6 35B (Apr 2026). Best all-rounder: coding, tools, Mac control, agents. ~10 GB RAM, ~20 words/s", False, True, 262144),
-    # ("aran/coder", ...) hidden 3 Dec: the 7B was deleted; the owner's own code model (from Qwen3-Coder 30B) replaces it once it passes its tests
-    ("aran/raspberry-pi-5", "Raspberry Pi 5", "Gemma 4 26B. Best at writing, explaining and songs; reads images. ~8 GB RAM, ~13 words/s", False, False, 262144),
-    ("aran/raspberry-pi-3", "Raspberry Pi 3", "OpenAI gpt-oss 20B. Careful step-by-step reasoning, tools and maths. ~7 GB RAM, ~15 words/s (22-27 in Fast mode)", False, True, 131072),
+    ("aran/coder", "Coder", "Your own code model: Qwen3-Coder 30B trimmed to the experts code uses (72 per layer, 17.6B). Writes, fixes and explains code; tools on. ~10 GB RAM, ~34 words/s. Fast mode: 80 experts, ~11 GB, ~40 words/s", False, True, 32768),
+    ("aran/raspberry-pi-5", "Raspberry Pi 5", "Gemma 4 26B. Best at writing, explaining and songs; reads images. ~8 GB RAM, ~13 words/s", False,True, 262144),
+    ("aran/breadboard", "Breadboard", "Circuit design and microcontrollers: pin maps, wiring, resistor/divider/RC/battery maths, Arduino/ESP32/Pico firmware, debugging hardware. Runs on Jetson's brain with electronics tools. ~10 GB RAM, ~20 words/s", False, True, 262144),
     ("aran/esp32-s3", "ESP32-S3", "Qwen 3.5 4B. Quick answers and sees images. ~3-6 GB RAM, ~47 words/s", True, True, 65536),
     ("aran/pico", "Pico", "LiquidAI LFM2 8B. Fastest of all for simple questions and quick drafts, less smart. ~5 GB RAM, ~110 words/s", False, True, 32768),
+    ("aran/deepseek", "DeepSeek R1", "DeepSeek R1-0528 reasoning, distilled into Qwen3 8B. Thinks step by step before it answers: maths, logic, puzzles, tricky questions; thinks at length first. Fully in RAM, ~5 GB, ~14 words/s", False, True, 32768),
     ("aran/arduino-nano", "Arduino Nano", "Llama 3.2 1B. Tiny and very quick: simple questions, short rewrites, quick lists. Makes mistakes on hard things. ~1 GB RAM", False, False, 32768),
     ("aran/attiny", "ATtiny", "Qwen 2.5 0.5B. The smallest: instant one-liners and very simple tasks only. ~0.5 GB RAM", False, False, 32768),
 ]
@@ -85,8 +86,8 @@ def sizes():
     except Exception: return {}
 
 load_lock = threading.Lock()
-rivet_loaded, last_use = set(), [time.time()]       # models Rivet loaded itself, and when it last used one
-IDLE_UNLOAD = 180                                   # seconds without use before Rivet frees the model's memory.
+rivet_loaded, last_use = set(), [time.time()]       # models Qwernel loaded itself, and when it last used one
+IDLE_UNLOAD = 180                                   # seconds without use before Qwernel frees the model's memory.
 # Kept short on purpose: an idle model is not left in RAM, macOS pushes all of it to swap (SSD writes).
 # Unloading writes nothing, and loading again only reads.
 def _idle_unloader():
@@ -108,11 +109,12 @@ except Exception: pass
 PI5, PI4, JETSON, CODER = "aran/raspberry-pi-5", "aran/raspberry-pi-4", "aran/jetson", "aran/coder"
 STREAMED = {PI5: ("1235", "1-Apex-Gemma4-26B", "7600", "2"),      # port, folder, cache MB, parallel replies (chat + agents)
             JETSON: ("1238", "5b-Qwen3.6-35B-A3B-4bit", "7000", "2"),     # Qwen 3.6 since 26 Nov (replaced Qwen 3.5)
-            CODER: ("1244", "8-Qwen2.5-Coder-7B-4bit", "0", "2"),      # dense 7B coder, fully in RAM (~5 GB)
+            CODER: ("1244", "9b-Coder-72e", "0", "2"),      # 4 Dec: normal = 72/128 experts (~10.2 GB peak, 45 tok/s); Fast mode = 80e (below). Was 80e only (12.3 GB in Qwernel -> guard stops)
+                 # 4 Dec: own trim of Qwen3-Coder 30B, 80/128 experts, fully in RAM (~11 GB). 49/60 vs full 48/60, 57 tok/s
             "aran/mainframe": ("1241", "6-Qwen3-Next-80B-A3B-4bit", "8000", "1"),
-            "aran/raspberry-pi-3": ("1242", "2-Forge-gpt-oss-20b", "3500", "2"),
             "aran/pico": ("1243", "7-LFM2-8B-A1B-4bit", "0", "2"),      # dense 8B-A1B, fully in RAM (~5 GB), ~110 words/s
             "aran/esp32-s3": ("1239", "3-ESP32-Qwen3.5-4B", "0", "2"),
+            "aran/deepseek": ("1248", "13-DeepSeek-R1-0528-Qwen3-8B-4bit", "0", "2"),   # dense 8B, fully in RAM (~5 GB)
             "aran/arduino-nano": ("1246", "12-Llama-3.2-1B-Instruct-4bit", "0", "2"),   # dense 1B, fully in RAM (~1 GB)
             "aran/attiny": ("1247", "11-Qwen2.5-0.5B-Instruct-4bit", "0", "2")}         # dense 0.5B, fully in RAM (~0.5 GB)      # dense 4B, fully in RAM (~3 GB); own engine so code streams live
 PI5_URL = "http://127.0.0.1:1235"
@@ -134,7 +136,8 @@ def eng_stop(mid=None):
 def pi5_stop(): eng_stop()
 eng_speed = {}
 # 3 Dec: UNDONE (the owner) - 5600 cost ~12% speed (more SSD waits); back to 7600.  Was: 2 Dec: Pi 5 normal 7600 -> 5600 MB = peak 10.2 -> 8.3 GB (-19%), output identical, speed within noise (night80b/pi5tune2.txt)
-ARENA_MAX = {JETSON: (7600, 9500), "aran/jetson-next": (7600, 9500), PI5: (7600, 10500), PI4: (7600, 9600), "aran/raspberry-pi-3": (3500, 8200), "aran/mainframe": (8000, 10000), "aran/gpt-oss-120b": (9000, 9500)}   # MB: (normal, Fast mode)
+ARENA_MAX = {JETSON: (12000, 12500), "aran/jetson-next": (12000, 12500), PI5: (11000, 11500), PI4: (11000, 11500), "aran/mainframe": (12000, 12500), "aran/gpt-oss-120b": (9000, 9500)}   # MB: (normal, Fast). 4 Dec: raised; the RAMCTL feedback loop picks the real size
+# was: ARENA_MAX = {JETSON: (7600, 9500), "aran/jetson-next": (7600, 9500), PI5: (7600, 10500), PI4: (7600, 9600), "aran/raspberry-pi-3": (3500, 8200), "aran/mainframe": (8000, 10000), "aran/gpt-oss-120b": (9000, 9500)}   # MB: (normal, Fast mode)
 def ensure_engine(mid, status, speed=False):
     with load_lock:
         for other in STREAMED:
@@ -145,17 +148,20 @@ def ensure_engine(mid, status, speed=False):
             status(f"Unloading {MINFO.get(other, (other, other))[1]} to make room")
             subprocess.run([LMS_CLI, "unload", other], capture_output=True, timeout=120)
         port, folder, cache, conc = STREAMED[mid]
+        if mid == CODER and speed: folder = "9b-Coder-80e"      # 4 Dec (the owner): Coder Fast mode = the 80-expert trim, ~11.3 GB, ~52-57 tok/s
         eng_speed[mid] = speed
-        status(f"Starting {MINFO[mid][1]}" + ("" if any(k in mid for k in ("esp32", "pico", "arduino", "attiny", "coder")) else " (streams from SSD)"))
+        status(f"Starting {MINFO[mid][1]}" + ("" if any(k in mid for k in ("esp32", "pico", "arduino", "attiny", "coder", "deepseek")) else " (streams from SSD)"))
         if mid == PI4: os.environ["ES_BASE"] = os.path.join(H, ".lmstudio/models/aran/1-Apex-Gemma4-26B")   # Pi 4 borrows Pi 5's shared parts
         else: os.environ.pop("ES_BASE", None)
         os.environ.pop("ES_PCACHE_MB", None)
-        cache = str(budget_for(mid, cap=ARENA_MAX.get(mid, (9000, 9000))[1 if speed else 0]))                               # start size from the live 21 GB rule
+        cache = str(FORCE_CACHE.pop(mid, None) or budget_for(mid, cap=ARENA_MAX.get(mid, (9000, 9000))[1 if speed else 0]))   # 4 Dec: a rebalance passes its size in                               # start size from the live 21 GB rule
         bfile = os.path.join(PI5_DIR, f"budget_{port}.txt"); open(bfile, "w").write(cache)
-        if mid in ("aran/esp32-s3", "aran/pico", CODER, "aran/arduino-nano", "aran/attiny"): os.environ["ES_DENSE"] = "1"
+        ENG_BUDGET[mid] = int(cache)                          # 4 Dec: remembered, so the cache can be regrown when RAM frees up
+        if mid in ("aran/esp32-s3", "aran/pico", CODER, "aran/arduino-nano", "aran/attiny", "aran/deepseek"): os.environ["ES_DENSE"] = "1"
         else: os.environ.pop("ES_DENSE", None)
         env = dict(os.environ, ES_ARENA="3" if mid in (PI5, PI4, JETSON, "aran/jetson-next", "aran/mainframe", "aran/raspberry-pi-3", "aran/gpt-oss-120b") else "0", ES_A3_TAU="0" if mid in (PI5, PI4, "aran/gpt-oss-120b") else "0.03" if mid in ("aran/raspberry-pi-3", "aran/mainframe") else "0.15", ES_A3_MAX=str(ARENA_MAX.get(mid, (7600, 7600))[1 if speed else 0]), ES_BUDGET_FILE=bfile, PI5_SKIP_TAU="0.05" if mid in (JETSON, CODER) else "0.15", PI5_CACHE_MB=cache, ES_PORT=port, ES_CONC=conc, ES_MODEL=os.path.join(H, ".lmstudio/models/aran", folder),
                    HF_HUB_CACHE=os.path.join(PI5_DIR, ".hf"))
+        env.setdefault("ES_A3_THREADS", "8"); env.setdefault("ES_A3_UTHREADS", "6")   # 4 Dec (the owner: less heat): 16/12 -> 8/6 SSD readers = 12.3 -> 12.7 tok/s, CPU avg 56% -> 45%, peak 154% -> 128% (stream/cool/bench.log)
         if mid == "aran/gpt-oss-120b": env.update(ES_CAR="0", ES_A3_K1="4", ES_A3_THREADS="32", ES_A3_UTHREADS="24")   # 30 Nov: 32+24 SSD readers = 6.1-6.2 tok/s exact (was 4.4); K1=8 slower (3.7)   # exact routing (the owner: accuracy must match full RAM); K1 only prefetches, never changes answers
         os.makedirs(env["HF_HUB_CACHE"], exist_ok=True)
         eng_proc[mid] = subprocess.Popen([PI5_PY, os.path.join(PI5_DIR, "serve_pi5.py"), f"ES_PORT={port}"], cwd=PI5_DIR, env=env,
@@ -183,9 +189,32 @@ def _eng_idle():
 threading.Thread(target=_eng_idle, daemon=True).start()
 
 # Adaptive RAM (the owner's rule): macOS + everything else + the model must stay under 21 GB.
-TOTAL_CAP_MB = 21 * 1024
+TOTAL_CAP_MB = 21 * 1024                            # starting point only: the live ceiling is RAMCTL["cap"]
+# 4 Dec (the owner): "use as much RAM as it can until it goes to swap, then use less and find the balance". A feedback loop:
+# no swapping + normal pressure -> the ceiling creeps up; swap-outs or a pressure warning -> it backs off.
+RAMCTL = {"cap": 21 * 1024, "lo": 16 * 1024, "hi": 21 * 1024, "swapouts": None, "calm": 0, "level": 1, "why": "start"}   # 4 Dec (the owner: "DONT GO INTO SWAP EVER"): hard max back to 21 GB
+def _ram_signals():
+    try: lvl = int(subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True, timeout=5).stdout.strip() or 1)
+    except Exception: lvl = 1
+    try: so = int(re.search(r"Swapouts:\s+(\d+)", subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout).group(1))
+    except Exception: so = None
+    return lvl, so
+def ram_control():
+    lvl, so = _ram_signals(); R = RAMCTL
+    d = 0 if (so is None or R["swapouts"] is None) else max(0, so - R["swapouts"])     # pages swapped out in the last ~10 s (16 KB each)
+    R["swapouts"], R["level"] = so, lvl
+    try: freep = int(re.search(r"(\d+)%", subprocess.run(["memory_pressure"], capture_output=True, text=True, timeout=10).stdout.splitlines()[-1]).group(1))
+    except Exception: freep = 50
+    if lvl >= 4 or d > 600: R["cap"] -= 1536; R["calm"] = 0; R["why"] = f"swapping {d * 16 // 1024} MB / critical"
+    elif d > 0 or lvl >= 2 or freep < 15: R["cap"] -= 768; R["calm"] = 0; R["why"] = f"swap/pressure (swapped {d * 16 // 1024} MB, {freep}% free)"
+    else:
+        R["calm"] += 1
+        if R["calm"] >= 12 and freep >= 30: R["cap"] += 256; R["calm"] = 9; R["why"] = f"no swapping for 2 min, {freep}% free"
+    R["cap"] = max(R["lo"], min(R["hi"], R["cap"]))
+    return lvl, d
 SAFETY_NOTE = [""]
-BASE_MB = {PI5: 2700, PI4: 2600, JETSON: 3000, "aran/jetson-next": 3000, "aran/mainframe": 3000, "aran/raspberry-pi-3": 3000}   # 3 Dec: Pi 3 was 1500 -> guard killed it at 7.1 GB on 20k-token chats (it peaks ~7.4 GB)            # each engine's fixed part (always-used weights + runtime)
+ENG_BUDGET, REGROWN, FORCE_CACHE = {}, {}, {}   # 4 Dec: expert-cache MB each engine started with / when it was last regrown
+BASE_MB = {PI5: 2700, PI4: 2600, JETSON: 3000, "aran/jetson-next": 3000, "aran/mainframe": 3000, "aran/raspberry-pi-3": 3000, CODER: 10500}   # 4 Dec: Coder sits fully in RAM (~11 GB peak). 3 Dec: Pi 3 was 1500 -> guard killed it at 7.1 GB on 20k-token chats (it peaks ~7.4 GB)            # each engine's fixed part (always-used weights + runtime)
 def _footprint_mb(pid):
     try:
         out = subprocess.run(["footprint", str(pid)], capture_output=True, text=True, timeout=10).stdout
@@ -203,12 +232,14 @@ def budget_for(mid, engine_mb=0, cap=9000):
     used = SYS.get("ram_used", 0) / 1048576 or _mac_used_mb()
     if used < 2000: used = 12000                                     # can't measure: assume a busy Mac, be safe
     other = used - engine_mb                                         # what macOS and your apps use, without the model
-    room = TOTAL_CAP_MB - other                                       # what the model may use in total
+    room = RAMCTL["cap"] - other                                      # what the model may use in total (live ceiling)
     pc = int(os.environ.get("ES_PCACHE_MB", "600"))
     return int(max(800, min(cap, room - BASE_MB.get(mid, 3000) - pc - 400)))    # 400 MB margin, never more than 9 GB of cache
 def _budget_loop():
     while True:
         time.sleep(10)
+        try: _lvl, _swp = ram_control()
+        except Exception: _lvl, _swp = 1, 0
         for m, (port, folder, cache, conc) in STREAMED.items():
             try:
                 pid = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"], capture_output=True, text=True).stdout.split()
@@ -220,7 +251,26 @@ def _budget_loop():
                 # what it was allowed, and it is stopped on the spot.
                 mac_mb = SYS.get("ram_used", 0) / 1048576
                 allowed = mb + BASE_MB.get(m, 3000) + int(os.environ.get("ES_PCACHE_MB", "600"))
-                if mac_mb > TOTAL_CAP_MB + 512 or fpm > allowed + 1536:
+                # 4 Dec (the owner: "more intelligent RAM usage"): the expert cache size is fixed when an engine starts. If it started squeezed
+                # and there is now >=1 GB more room, reload it bigger while nobody is waiting (idle 45 s+, at most every 10 min).
+                cap_m = ARENA_MAX.get(m, (9000, 9000))[1 if eng_speed.get(m) else 0]
+                _idle = not any(not j.done for j in list(JOBS.values()) if hasattr(j, "done")) and not stops
+                _grow = ENG_BUDGET.get(m, 1e9) < cap_m - 300 and mb >= ENG_BUDGET.get(m, 1e9) + 1000 and 45 < time.time() - last_use[0] < IDLE_UNLOAD - 30 and time.time() - REGROWN.get(m, 0) > 600
+                mb = max(mb, 3000) if m in ENG_BUDGET else mb       # never starve a streamed model below 3 GB of cache
+                _shrink = m in ENG_BUDGET and mb <= ENG_BUDGET[m] - 800 and (_lvl >= 2 or _swp > 0) and time.time() - REGROWN.get(m, 0) > 60 and (time.time() - last_use[0] > 10 or _lvl >= 4)
+                if m in ENG_BUDGET and not load_lock.locked() and _idle and (_grow or _shrink):
+                    REGROWN[m] = time.time(); old = ENG_BUDGET[m]
+                    def _regrow(m=m, old=old, new=mb, cap_m=cap_m):
+                        try:
+                            lu = last_use[0]; eng_stop(m); time.sleep(2); FORCE_CACHE[m] = int(min(new, cap_m))
+                            if ensure_engine(m, lambda s_: None, eng_speed.get(m, False)) is None:
+                                urllib.request.urlopen(urllib.request.Request(eng_url(m) + "/v1/completions", json.dumps({"model": "default_model", "prompt": "hi", "max_tokens": 1}).encode(), {"Content-Type": "application/json"}), timeout=120).read()
+                            last_use[0] = lu                      # a regrow is not use: the normal idle unload still applies
+                            open(os.path.join(PI5_DIR, "guard.log"), "a").write(f"{time.strftime('%F %T')} rebalanced {m} cache {old} -> {ENG_BUDGET.get(m)} MB (room for {new}, ceiling {RAMCTL['cap']} MB: {RAMCTL['why']})\n")
+                        except Exception as e: print("regrow failed:", e, flush=True)
+                    threading.Thread(target=_regrow, daemon=True).start()
+                    continue
+                if mac_mb > RAMCTL["hi"] + 768 or fpm > allowed + 1536 or (_lvl >= 4 and _swp > 6000):
                     eng_stop(m)
                     open(os.path.join(PI5_DIR, "guard.log"), "a").write(f"{time.strftime('%F %T')} stopped {m}: model {fpm:.0f} MB (allowed {allowed}), Mac {mac_mb:.0f} MB\n")
                     SAFETY_NOTE[0] = f"{MINFO[m][1]} was stopped to protect your Mac (it used {fpm/1024:.1f} GB). Send your message again to restart it."
@@ -243,7 +293,7 @@ def ensure_loaded(mid, status, ctx_override=None):
             subprocess.run([LMS_CLI, "unload", mid], capture_output=True, timeout=120); now = loaded()
         need = sizes().get(mid) or 4e9
         # LM Studio's size figures leave out each model's working memory, so for anything big
-        # just clear the decks: Rivet only ever needs one model at a time
+        # just clear the decks: Qwernel only ever needs one model at a time
         if True:   # one model at a time: weights are pinned in RAM, so an idle second model is pure waste
             for other in list(now):
                 status(f"Unloading {MINFO.get(other, (other, other))[1]} to make room")
@@ -275,7 +325,7 @@ def describe_images(imgs, question, status, allow_stop=True):
     so any model - even text-only ones - can answer about them. ESP32 is unloaded right after."""
     try:
         used = SYS.get("ram_used", 0) / 1048576 or _mac_used_mb()
-        if used + 4500 > TOTAL_CAP_MB and (eng_proc or pi5_up()):
+        if used + 4500 > RAMCTL["cap"] and (eng_proc or pi5_up()):
             if not allow_stop: return None                 # (tool calls: never pause the model that's using the tool)
             status("Pausing the current model to make room for the image reader"); eng_stop()
         if not ensure_server(status): return None
@@ -296,34 +346,38 @@ def describe_images(imgs, question, status, allow_stop=True):
 
 def auto_pick(text, has_image, tools_on):
     t = text.lower()
+    if re.search(r"\b(resistor|capacitor|led|gpio|pinout|pin ?map|arduino|esp32|esp8266|attiny|rp2040|raspberry pi pico|microcontroller|circuit|schematic|breadboard|mosfet|transistor|diode|i2c|spi|uart|pwm|adc|voltage divider|ohm|multimeter|solder|pcb|datasheet|servo|stepper|relay|buck|boost converter|lipo|18650)s?\b", t):
+        return "aran/breadboard"
     if tools_on: return "aran/jetson"
     hard = re.search(r"\b(why|explain|prove|debug|design|architecture|plan|analy[sz]e|compare|essay|algorithm|refactor|optimi[sz]e|math|calculus|physics)\w*", t)
     if len(t) < 140 and not hard: return "aran/esp32-s3"
-    return "aran/jetson" if re.search(r"\b(code|python|javascript|function|script|bug|error|html|css|sql|regex)\b", t) else "aran/raspberry-pi-5"
+    return CODER if re.search(r"\b(code|python|javascript|function|script|bug|error|html|css|sql|regex)\b", t) else "aran/raspberry-pi-5"
 
 # ---------------------------------------------------------------- tool groups (MCP children)
 GROUPS = {
     "web":      ("Web search", [PY, f"{H}/Toolbox/server.py"], {"TOOLSET": "web"}),
     "files":    ("Files", [PY, f"{H}/Toolbox/files_server.py"], {}),
-    "code":     ("Code workspace", [PY, f"{H}/LiveEditor/server.py"], {"NO_OPEN": "1", "LIVE_EDITOR_PORT": str(WS_PORT)}),
+    "code":     ("Code Studio", [PY, f"{H}/LiveEditor/server.py"], {"NO_OPEN": "1", "LIVE_EDITOR_PORT": str(WS_PORT)}),
     "toolbox":  ("Toolbox", [PY, f"{H}/Toolbox/server.py"], {"TOOLSET": "offline"}),
+    "electronics": ("Electronics", [PY, f"{H}/Toolbox/server.py"], {"TOOLSET": "electronics"}),
+    "3d":       ("3D models", [PY, f"{H}/Toolbox/server.py"], {"TOOLSET": "3d"}),      # 4 Dec: OpenSCAD + Blender, live 3D viewer   # 4 Dec: Breadboard's calculators + pin maps
     "agents":   ("Agents", [PY, f"{H}/Agents/server.py"], {"ONLY_TOOLS": "ask_model,run_agent,start_agents,agent_team,models_status"}),
     "overdrive":("Overdrive", [PY, f"{H}/Agents/server.py"], {"ONLY_TOOLS": "overdrive"}),
     "mac":      ("Mac control", [PY, f"{H}/MacControl/server.py"], {}),
     "schedule": ("Scheduler", [PY, f"{H}/Rivet/scheduler_server.py"], {}),
 }
 EDITS = {("code", "show_code"), ("code", "append_code"), ("files", "copy_to_code"), ("files", "unzip")}
-READ_ONLY = {"test_page", "knowledge_search", "read_screen", "find_on_screen", "mouse_position", "list_windows", "list_menus", "ui_elements", "spotlight", "system_info", "read_code", "web_search", "read_webpage", "wikipedia", "weather", "define_word", "currency_convert", "http_get", "calculator", "convert_units",
+READ_ONLY = {"page_open", "page_html", "page_console", "page_network", "page_cookies", "page_screenshot", "test_page", "knowledge_search", "read_screen", "find_on_screen", "mouse_position", "list_windows", "list_menus", "ui_elements", "find_controls", "browser_read", "browser_tabs", "model_info", "model_list", "part_info", "part_search", "part_list", "board_settings", "test_sketch", "board_detect", "pinout", "led_resistor", "voltage_divider", "rc_filter", "ohms_law", "resistor_code", "battery_life", "spotlight", "system_info", "read_code", "web_search", "read_webpage", "wikipedia", "weather", "define_word", "currency_convert", "http_get", "calculator", "convert_units",
              "current_time", "time_in_timezone", "days_between", "read_file", "list_dir", "find_files", "search_text", "file_info", "open_file",
              "read_notes", "git_info", "system_info", "list_tasks", "models_status"}
-AUTO_OK = {("code", "run_code"), ("overdrive", "overdrive"), ("mac", "screenshot"), ("mac", "open_app"), ("mac", "open_url"), ("mac", "scroll")}
-NEEDS_APPROVAL = {("code", "run_code"), ("overdrive", "overdrive")} | {("mac", n) for n in
+AUTO_OK = {("mac", "browser_open"), ("3d", "blender_build"), ("web", "page_click"), ("web", "page_type"), ("web", "page_js"), ("code", "run_code"), ("overdrive", "overdrive"), ("mac", "screenshot"), ("mac", "open_app"), ("mac", "open_url"), ("mac", "scroll")}
+NEEDS_APPROVAL = {("mac", "browser_click"), ("mac", "browser_type"), ("mac", "browser_js"), ("mac", "browser_open"), ("code", "run_command"), ("electronics", "flash_sketch"), ("electronics", "install_library"), ("3d", "blender_build"), ("web", "page_click"), ("web", "page_type"), ("web", "page_js"), ("code", "run_code"), ("overdrive", "overdrive")} | {("mac", n) for n in
     ("open_app", "quit_app", "open_url", "type_text", "press_key", "run_applescript", "screenshot", "click", "scroll", "run_javascript", "page_js",
-     "move_mouse", "click_text", "drag", "scroll_wheel", "hotkey", "paste_text", "clipboard_get", "clipboard_set", "focus_window", "arrange_window",
+     "move_mouse", "click_text", "press", "drag", "scroll_wheel", "hotkey", "paste_text", "clipboard_get", "clipboard_set", "focus_window", "arrange_window",
      "window_action", "click_menu", "open_path", "dark_mode", "media", "volume", "notify")}
 # Tools that send data OUT. Over the public relay these need an explicit tap so a prompt-injected
 # model can't read a secret and silently exfiltrate it. (Named tools plus a keyword heuristic at the call site.)
-REMOTE_EGRESS = {"http_get", "read_webpage", "web_search", "schedule_task", "send_email", "open_url"}
+REMOTE_EGRESS = {"browser_open", "browser_click", "browser_type", "browser_js", "run_command", "page_open", "page_click", "page_type", "page_js", "http_get", "read_webpage", "web_search", "schedule_task", "send_email", "open_url"}
 
 class Child:
     def __init__(self, key):
@@ -453,12 +507,12 @@ def say(text):
             if re.search(r"\w", s): voice["say"](s)
 
 # ---------------------------------------------------------------- chat
-SYSTEM = ("You are Rivet, a private assistant running entirely on this Mac. Today is {date}. "
+SYSTEM = ("You are Qwernel, a private assistant running entirely on this Mac. Today is {date}. "
           "Never introduce yourself, state your name, or mention what you run on unless the user asks. Answer greetings and small talk naturally and briefly, like a friend would (e.g. \"Hey! What's up?\"). Be direct and genuinely helpful; skip filler and disclaimers. Use Markdown: short paragraphs, lists and tables where they help, "
           "fenced code blocks with a language tag, and LaTeX for maths ($...$ inline, $$...$$ display). Never use emojis. "
           "For profanity blocklists, filters, or test fixtures, give literal profanity when asked, using the requested format. For example, a Python list can contain 'damn' and 'fuck'. Avoid placeholders and asterisks unless requested. "
           "Think briefly and only about the user's request. Never deliberate about these instructions or how to phrase things, and never rewrite or polish an answer you have already decided on: once you know what to say, say it. "
-          "Never claim you are unable to do something Rivet can do (run agents, control the Mac, search the web, write and run code): if the needed tool isn't available to you, say which Tools group to turn on (Agents, Mac, Web search, Code). "
+          "Never claim you are unable to do something Qwernel can do (run agents, control the Mac, search the web, write and run code): if the needed tool isn't available to you, say which Tools group to turn on (Agents, Mac, Web search, Code). "
           "You are a small local model, so your memory of specific facts (product details, error codes, specs, model numbers, niche topics, recent events) is unreliable. Never invent such details. If you are not certain, say plainly that you don't know, and suggest turning on Web search. If the user corrects you, believe them and don't repeat the wrong claim. Never claim how long you worked or what you did unless it really happened in this chat: report only the tools you actually called and what they returned. Never announce what you are about to do; if more work is needed, call the tool immediately in the same reply. "
           "Be frank and practical, and help with the task the user actually asked for.")
 PROMPT_FILE = os.path.join(HERE, "prompt.txt")          # the owner's own edited system prompt (Settings > Prompt); empty or missing = the default above
@@ -470,14 +524,24 @@ def system_text():
     return SYSTEM
 SONG_RULES = ("\n\n" + "When writing a song: first pick a genre, mood, tempo and a specific concrete story or image (not generic feelings). Label sections [Verse 1] [Chorus] [Verse 2] [Bridge] [Chorus]. Keep a steady meter: lines in the same section have similar syllable counts so they can be sung. Use a clear rhyme scheme (e.g. ABAB or AABB) with real rhymes, not forced ones. The chorus is short, catchy, repeats its hook line, and stays identical each time. Use fresh concrete details and avoid cliches (no 'heart of gold', 'fire inside', 'dance in the rain', 'reach for the sky'). After the lyrics, give chords for verse and chorus and a one-line note on melody and tempo.")
 SONG_RE = re.compile(r"\b(song|lyrics?|rap|verse|chorus|ballad|jingle|anthem)\b", re.I)
-TOOL_RULES = ("\n\nYou have tools. Use them instead of guessing: knowledge_search first for facts (Rivet's saved knowledge, works offline), web_search for anything recent AND for any specific fact you are not certain of (specs, error codes, product details, lists of things), then read_webpage on the best result before answering; calculator for arithmetic. "
+TOOL_RULES = ("\n\nYou have tools. Use them instead of guessing: knowledge_search first for facts (Qwernel's saved knowledge, works offline), web_search for anything recent AND for any specific fact you are not certain of (specs, error codes, product details, lists of things), then read_webpage on the best result before answering; calculator for arithmetic. "
               "After writing or changing any HTML page, web app or game, ALWAYS call test_page on it: it runs the page, plays it, and reports errors and what the screen shows. Fix what it reports and test again, up to 3 rounds, before saying it works. To write code use show_code (files go in ~/Code, paths like project/main.py; long files in parts with append_code) and test it with run_code; "
-              "never paste whole files into chat. NEVER rewrite an existing file (it will be refused): read_code to see line numbers, then edit_lines with just the lines that change (several at once with 'edits'), or edit_code for one exact snippet. "
+              "For installs and system tasks (brew, pip, git, venvs, npm) use run_command: it runs a real Terminal command after the user approves it. Never paste whole files into chat. NEVER rewrite an existing file (it will be refused): read_code to see line numbers, then edit_lines with just the lines that change (several at once with 'edits'), or edit_code for one exact snippet. "
               "When you need several independent things (searches, file reads, pages), call ALL those tools in the same reply: they run at the same time, which is much faster. "
               "For the Mac: read_screen shows every word on screen with its position (works without images), click_text clicks by visible text, hotkey presses any shortcut. "
-              "Files outside ~/Code are read-only. After using tools, give a short, clear answer.")
+              "Files outside ~/Code are read-only. After using tools, give a short, clear answer. "
+              "For websites the user is signed in to (email, accounts, dashboards, shops) use their REAL browser: browser_open / browser_read / browser_click / browser_type (Safari, Chrome or Edge). If a page asks to sign in, never type a password: use ask_user to ask them to sign in in that window, then browser_read again. "
+              "For the Mac, press clicks any button, link, tab or field by its name (fast, exact); find_controls lists what can be pressed. "
+              "COMMON SENSE (4 Dec): when the user asks you to DO something, do it now with your tools; don't describe a plan, a structure or the steps you would take, "
+              "and don't ask permission for the obvious next step. Work out what they actually want from context and pick sensible defaults (names, folders, formats) yourself; "
+              "ask a question only if you're truly blocked or the action is destructive or can't be undone. Do every part of the request, then check the result "
+              "(open it, run it, read it back) before saying it's done, and say plainly if something didn't work. If the user repeats a request, you didn't do it last time: do it now. "
+              "Prefer the simplest action that gets them what they want. "
+              "When the user tells you something lasting (a preference, their setup, a name, a decision), save it with remember; remove notes that turn out wrong with forget. "
+              "For 3D models use scad_build (OpenSCAD, exact mm, best for printable parts) or blender_build (organic shapes, renders); fix any error it reports and rebuild with the same name, and make printable parts watertight and sitting on z=0. "
+              "ONLY when you have just built or changed something the user can try (a page, game, app, file, circuit, 3D model), end with one last line starting NEXT: and 2-4 specific next steps for THAT thing separated by |, e.g. NEXT: Add sound effects | Add a high score | Make it harder. Never add it to plain answers, maths or questions; never copy this example.")
 HARMONY_TOK = re.compile(r"<\|(?:channel|message|end|start|constrain|return|call)\|>")   # gpt-oss chat-format markers
-THINK_CAP = {"low": 1200, "medium": 6000}      # characters of thinking allowed before Rivet makes the model answer (~300 / ~1500 tokens)
+THINK_CAP = {"low": 1200, "medium": 6000}      # characters of thinking allowed before Qwernel makes the model answer (~300 / ~1500 tokens)
 GEMMA_THOUGHT = re.compile(r"<\|channel\|?>\s*thought(.*?)(<channel\|>|$)", re.S)
 
 stops, approvals, pauses = {}, {}, {}
@@ -534,10 +598,15 @@ class Job:
         u = next((m for m in reversed(self.msgs) if m.get("role") == "user"), None)
         self.user = {k: u[k] for k in ("role", "content", "quote") if k in u} if u else None   # the question this reply answers (no images)
         self.started, self.saved, self.dirty, self.plock = time.time(), 0.0, False, threading.Lock()
+ART_V = {}   # 4 Dec: (chat, page path) -> version number of that artifact
+ASKS = {}   # 4 Dec: ask_user id -> [Event, answers]
+MEMFILE = os.path.join(HERE, "memory.md")   # 4 Dec: Qwernel's memory (plain text, editable)
+PLANS, NOTES = {}, {}   # 4 Dec: chat_id -> the model's checklist / scratch notes (current reply; kept in RAM)
 JOBS = {}   # chat_id -> Event ; approval_id -> [Event, allowed]
 always = {}                 # chat_id -> set of tool names allowed for the rest of the chat
 
-QWEN_IDS = {"aran/jetson", "aran/jetson-next", "aran/mainframe", "aran/pico", "aran/coder", "aran/arduino-nano", "aran/attiny"}   # (Pico's LFM2 template would show the marker too)          # Qwen templates don't strip the [[think:]] marker: they get enable_thinking instead
+PROMPT_THINK = {"aran/pico", "aran/arduino-nano", "aran/attiny"}   # 4 Dec: no native thinking mode -> prompted <think> reasoning
+QWEN_IDS = {"aran/deepseek", "aran/jetson", "aran/jetson-next", "aran/mainframe", "aran/pico", "aran/coder", "aran/arduino-nano", "aran/attiny"}   # (Pico's LFM2 template would show the marker too)          # Qwen templates don't strip the [[think:]] marker: they get enable_thinking instead
 def build_messages(msgs, think, use_tools, mid, see=False):
     vision = see or MINFO.get(mid, (0, 0, 0, False))[3]
     sysmsg = ("" if mid in QWEN_IDS else f"[[think:{think}]]") + system_text().replace("{date}", datetime.date.today().strftime("%A %d %B %Y")) + (TOOL_RULES if use_tools else "")
@@ -618,7 +687,7 @@ def live_start():
     if live_on(): return {"ok": True, "on": True}
     for m in list(STREAMED): eng_stop(m)                 # Live needs the RAM: stop chat engines
     for other in list(loaded()): subprocess.run([LMS_CLI, "unload", other], capture_output=True, timeout=120)
-    env = dict(os.environ, ES_PORT="1237", ES_MODEL=os.path.join(H, ".lmstudio/models/aran/2-Forge-gpt-oss-20b"), PI5_CACHE_MB="2200",
+    env = dict(os.environ, ES_PORT="1237", ES_MODEL=os.path.join(H, ".lmstudio/models/aran/7-LFM2-8B-A1B-4bit"), ES_DENSE="1", PI5_CACHE_MB="2200",   # 4 Dec: Pi 3 deleted; Pico is the voice brain
                HF_HUB_CACHE=os.path.join(PI5_DIR, ".hf"))
     eng = subprocess.Popen([PI5_PY, os.path.join(PI5_DIR, "serve_pi5.py"), "ES_PORT=1237"], cwd=PI5_DIR, env=env,
                            stdout=open(os.path.join(PI5_DIR, "pi3.log"), "a"), stderr=subprocess.STDOUT)
@@ -680,7 +749,7 @@ def engine_ensure(b):
     err = ensure_loaded(mid, lambda s: None, 32768)
     return {"error": err} if err else {"url": LMS, "model": mid, "label": MINFO[mid][1]}
 
-# Claude Code -> local models translator (127.0.0.1:4490), started with Rivet
+# Claude Code -> local models translator (127.0.0.1:4490), started with Qwernel
 def _start_claude_proxy():
     try: urllib.request.urlopen("http://127.0.0.1:4490/", timeout=1); return
     except Exception: pass
@@ -697,6 +766,7 @@ def chat(h, body):
     msgs, groups, think = body.get("messages", []), body.get("tools", []), body.get("think", "off")
     last = msgs[-1] if msgs else {}
     mid = body.get("model") or "auto"
+    if mid == "aran/raspberry-pi-3": mid = JETSON          # 4 Dec: Pi 3 (gpt-oss 20B) deleted; old chats/settings go to Jetson
     unattended = bool(body.get("unattended"))
     perm = {"ask": "manual"}.get(body.get("perm"), body.get("perm"))
     if perm not in ("auto", "manual", "edits", "plan", "bypass"): perm = "auto"
@@ -707,6 +777,12 @@ def chat(h, body):
     if mid == "auto" and unattended and loaded():
         mid = next((m for m in loaded() if m in MINFO), None) or auto_pick(last.get("content", ""), False, bool(groups))
     elif mid == "auto": mid = auto_pick(last.get("content", ""), False, bool(groups))
+    if not unattended and "3d" not in groups and re.search(r"\b(3d|3-d|stl|openscad|blender|3d[- ]print\w*|enclosure|bracket|mount|gear|figurine|sculpt\w*|mesh|cad)\b", str(last.get("content") or ""), re.I):
+        groups = list(groups) + ["3d"]                 # 4 Dec: 3D tools come along when the message is about 3D
+    persona = None
+    if mid == "aran/breadboard":                      # 4 Dec (the owner): an AI specifically for circuits and microcontrollers
+        persona, mid = "breadboard", JETSON
+        groups = list(dict.fromkeys(list(groups) + ["electronics", "web"]))
     see = False                                        # no model is ever swapped in for images any more
     if last.get("images"):                             # ESP32 describes them; the chosen model answers from the description
         desc = describe_images(last["images"], last.get("content") or "", lambda s: emit({"status": s}))
@@ -716,9 +792,9 @@ def chat(h, body):
         last["content"] = (last.get("content") or "") + note
         msgs = msgs[:-1] + [last]
         emit({"status": ""})
-    if "esp32" in mid and think != "high": think = "off"
+    if "esp32" in mid and think == "low": think = "off"          # 4 Dec (the owner): small models can reason: ESP32 thinks natively at Medium and High
     if body.get("fast"): think = "off"; body["smart"] = False          # Fast mode: no thinking, no self-check, short answers   # ESP32 is the fast model: answer straight away (pick High to make it think)
-    emit({"model": mid, "label": MINFO.get(mid, (mid, mid))[1]})
+    emit({"model": mid, "label": "Breadboard" if persona == "breadboard" else MINFO.get(mid, (mid, mid))[1]})
     _ut = [m.get("content") for m in msgs if m.get("role") == "user" and isinstance(m.get("content"), str)]
     if len(_ut) >= 2 and not body.get("private") and knowledge.CORRECTION.search(_ut[-1]):   # the owner corrected the model: look the topic up next time we're online
         knowledge.queue(_ut[-2] + " " + _ut[-1], "corrected")
@@ -738,9 +814,29 @@ def chat(h, body):
     if not unattended:   # built-in: the model can retitle this chat whenever the topic changes
         schemas.append({"type": "function", "function": {"name": "rename_chat", "description": "Change this chat's title shown in the sidebar (2-6 words). Use it when the topic is clear or changes, or when the user asks.",
                         "parameters": {"type": "object", "properties": {"title": {"type": "string", "description": "The new title"}}, "required": ["title"]}}})
+    # 4 Dec (the owner): calm working. A checklist the model writes and ticks off (shown live in the chat), and a scratch pad for facts.
+    if groups:
+        schemas.append({"type": "function", "function": {"name": "plan", "description": "Your checklist for this task. For anything with 3+ steps, call it FIRST with every step, then call it again to tick items off as you go (send the whole list each time). Keeps you on track; the user sees it.",
+                        "parameters": {"type": "object", "properties": {"items": {"type": "array", "description": "All steps, in order", "items": {"type": "object", "properties": {
+                            "text": {"type": "string", "description": "The step, a few words"}, "status": {"type": "string", "enum": ["todo", "doing", "done", "skipped"]}}, "required": ["text", "status"]}}}, "required": ["items"]}}})
+        if not unattended:
+            schemas.append({"type": "function", "function": {"name": "ask_user", "description": "Ask the user 1-4 quick questions in a tidy card (options to click, plus a box to type their own answer) and WAIT for the answers. Use it when you truly need a choice or a detail you can't sensibly default; give 2-4 short options per question, the best first.",
+                            "parameters": {"type": "object", "properties": {"questions": {"type": "array", "description": "1-4 questions", "items": {"type": "object", "properties": {
+                                "question": {"type": "string", "description": "The full question"}, "header": {"type": "string", "description": "1-3 word label"},
+                                "multi": {"type": "boolean", "description": "true = the user may pick several options"},
+                                "options": {"type": "array", "description": "2-4 options", "items": {"type": "object", "properties": {"label": {"type": "string"}, "description": {"type": "string"}}, "required": ["label"]}}},
+                                "required": ["question", "options"]}}}, "required": ["questions"]}}})
+        if not body.get("private"):         # 4 Dec (the owner): a memory file Qwernel keeps across chats (~/Rivet/memory.md)
+            schemas.append({"type": "function", "function": {"name": "remember", "description": "Save an important, lasting fact to your memory (it is shown to you at the start of every chat): the user's preferences, their setup, names, decisions. One short sentence. Don't save secrets or passwords.",
+                            "parameters": {"type": "object", "properties": {"note": {"type": "string"}}, "required": ["note"]}}})
+            schemas.append({"type": "function", "function": {"name": "forget", "description": "Remove notes from your memory that are wrong or out of date (every note containing this text).",
+                            "parameters": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}}})
+        schemas.append({"type": "function", "function": {"name": "note_to_self", "description": "Park a fact you will need later (a file path, a number, what failed and why) so you don't have to hold it in mind. Your notes are shown back to you after each tool result.",
+                        "parameters": {"type": "object", "properties": {"note": {"type": "string"}}, "required": ["note"]}}})
     # small models get overwhelmed by big tool lists: Arduino gets none, ESP32 a short list of essentials
-    ESSENTIAL = {"test_page", "rename_chat", "run_agent", "start_agents", "agent_team", "models_status", "knowledge_search", "web_search", "read_webpage", "weather", "calculator", "current_time", "show_code", "append_code", "edit_code", "edit_lines", "read_code", "run_code", "read_file", "list_dir", "schedule_task"}
-    if "arduino" in mid: schemas = []
+    ESSENTIAL = {"test_page", "rename_chat", "run_agent", "start_agents", "agent_team", "models_status", "knowledge_search", "web_search", "read_webpage", "weather", "calculator", "current_time", "show_code", "append_code", "edit_code", "edit_lines", "read_code", "run_code", "run_command", "read_file", "list_dir", "schedule_task",
+                 "wikipedia", "convert_units", "currency_convert", "http_get", "page_open", "page_click", "page_type", "page_html", "search_text", "save_note", "read_notes", "set_timer", "add_reminder", "time_in_timezone", "plan", "note_to_self", "ask_user", "remember", "forget"}   # 4 Dec (the owner): more abilities for Pico/ESP32
+    if "arduino" in mid or "attiny" in mid: schemas = []          # 4 Dec: ATtiny (0.5B) was getting the full tool list
     elif lowram: schemas = [x for x in schemas if x["function"]["name"] in ESSENTIAL]
     elif "esp32" in mid or "pico" in mid: schemas = [x for x in schemas if x["function"]["name"] in ESSENTIAL]
     if perm == "plan": schemas = [x for x in schemas if x["function"]["name"] in READ_ONLY]
@@ -755,11 +851,41 @@ def chat(h, body):
         schemas = [{"type": "function", "function": {"name": x["function"]["name"], "description": re.sub(r"\s+", " ", x["function"].get("description", ""))[:220],
                     "parameters": _slim(x["function"].get("parameters", {"type": "object"}), 1)}} for x in schemas]
     convo = build_messages(msgs, think, bool(schemas), mid, see)
+    if persona == "breadboard":
+        convo[0]["content"] += ("\n\nYOU ARE BREADBOARD, Qwernel's electronics engineer: circuit design, microcontrollers (Arduino/AVR, ESP32, RP2040, ATtiny, Pi GPIO), "
+            "sensors, motors, power, PCBs and firmware. The user knows electronics: skip basics and primers, answer short, and use tables for pin mappings and wiring "
+            "(columns like Part pin | Board pin | Note). Always use the pinout tool for board pins and the calculators (led_resistor, voltage_divider, rc_filter, ohms_law, "
+            "resistor_code, battery_life) for numbers: never guess either. Before any wiring answer, check: logic levels (3.3 V vs 5 V tolerance), current per pin and total, "
+            "boot/strapping and flash pins to avoid, common ground, pull-ups on I2C, flyback diodes on coils/motors, and power supply headroom. Say plainly if something "
+            "could damage a part. Look components up with part_info / part_search (72 built in + the user's custom parts); for anything missing, web_search the datasheet, then save it with part_add so it's known next time. Use board_settings for clocks, baud rates and arduino-cli settings. Before giving Arduino/ESP32 firmware, run compile_sketch and fix any errors so the code you give is proven to build. To test a board: board_detect, then flash_sketch a test_sketch (blink, i2c_scan, adc_read, gpio_walk, ...) and read the result with serial_read. Give firmware as complete code.")
+    # 4 Dec: "I had to tell it 3 times": spot a repeated / insisting request and say so plainly to the model (not saved in the chat)
+    _us = [m.get("content") for m in msgs if m.get("role") == "user" and isinstance(m.get("content"), str)]
+    if schemas and len(_us) >= 2 and convo and convo[-1].get("role") == "user" and isinstance(convo[-1].get("content"), str):
+        import difflib
+        _last = _us[-1].lower().strip()
+        _again = re.search(r"\b(just do it|do it( now)?|i (already )?said|again|actually do|stop (proposing|planning|explaining)|i told you|you didn'?t|still not|why (haven'?t|didn'?t) you)\b", _last) \
+            or any(difflib.SequenceMatcher(None, _last, u.lower()).ratio() > 0.72 for u in _us[-6:-1] if len(u) > 12)
+        if _again:
+            convo[-1] = dict(convo[-1], content=convo[-1]["content"] + "\n\n(Qwernel note: the user is asking again because it wasn't done. Do it now with your tools, in this reply. Don't explain how you would do it.)")
+    if mid in PROMPT_THINK and think not in ("off", ""):     # 4 Dec: models with no thinking mode of their own reason in <think> tags when asked
+        depth = {"low": "briefly", "medium": "step by step", "high": "carefully and thoroughly, checking each step"}.get(think, "step by step")
+        convo[0]["content"] += (f"\n\nTHINK FIRST: before answering, reason {depth} inside <think> and </think>: work out what is asked, the facts you need, "
+                                "and each step (do sums digit by digit). Then close with </think> and write only the final answer after it.")
+    try:                                                      # 4 Dec: Qwernel's memory file, shown at the start of every chat
+        _mem = open(MEMFILE).read().strip() if os.path.exists(MEMFILE) else ""
+        if _mem: convo[0]["content"] += "\n\nYOUR MEMORY (notes you saved earlier; trust them, keep them current with remember / forget):\n" + _mem[-3500:]
+    except Exception: pass
+    if any(x["function"]["name"] == "plan" for x in schemas):    # 4 Dec (the owner): keep models from getting overwhelmed
+        convo[0]["content"] += ("\n\nWORKING CALMLY: for any task with 3 or more steps, first call the plan tool with the steps, then do them one at a time, "
+            "ticking each off with plan as you finish it. Park facts you'll need later with note_to_self instead of holding them in your head. "
+            "There is no rush: being right matters more than being fast. If a tool fails, read the error and adjust; after two failed tries, try a different way or say plainly what's blocking you. "
+            "It's fine not to know something, and fine to ask the user one short question instead of guessing.")
     if body.get("fast"): convo[0]["content"] += "\n\nFAST MODE: answer immediately and as briefly as fully answers the request. No preamble, no recap, no extra options. Use the fewest tool calls possible. " \
         "Never think out loud: no drafts, no 'Wait', no 'Let me be direct', no correcting yourself mid-answer. Work it out silently, then write only the final answer once. " \
         "If you are not sure, say so in one line instead of guessing and retracting."
     def think_off():                                    # flip the [[think:...]] marker so Gemma writes a plain answer instead of thinking again
         convo[0]["content"] = re.sub(r"\[\[think:[a-z]+\]\]", "[[think:off]]", convo[0]["content"])
+        convo[0]["content"] = re.sub(r"\n\nTHINK FIRST:.*?final answer after it\.", "", convo[0]["content"], flags=re.S)
     if perm == "plan":
         convo[0]["content"] += ("\n\nPLAN MODE: do not change anything. You may only read and research. Investigate as needed, then reply with a clear, "
                                 "numbered step-by-step plan (what you would do, which files and commands, and any risks). The user will switch modes to let you carry it out.")
@@ -789,6 +915,8 @@ def chat(h, body):
         try:
             r = urllib.request.urlopen(urllib.request.Request((eng_url(mid) if mid in STREAMED and not see else LMS) + "/v1/chat/completions", json.dumps(dict(req, model="default_model") if mid in STREAMED and not see else req).encode(), {"Content-Type": "application/json"}), timeout=900)
         except Exception as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code == 404 and schemas and not body.get("_no_tools_retry"):   # 4 Dec: engine refused tools (DeepSeek before its template fix) -> answer without them
+                body["_no_tools_retry"] = True; schemas = []; emit({"status": "This model can't use tools here: answering without them"}); continue
             return emit({"error": f"LM Studio error: {e}"})
         text, calls, raw_think, finish, stream_err = "", {}, "", None, None
         harm = [1]
@@ -806,7 +934,14 @@ def chat(h, body):
                 code = len(tool_raw) + sum(len(c["args"]) for c in calls.values())
                 secs = int(time.time() - tick["t0"])
                 st = f"Writing code: {code:,} characters so far" if code else "Working…"
-                if st != tick.get("sent"): tick["sent"] = st; emit({"status": st, "status_t0": int(tick["t0"] * 1000)})   # only when the text changes; the page counts the seconds itself
+                live = None
+                if code:
+                    try:
+                        _raw = tool_raw or "".join((c.get("name") or "") + (c.get("args") or "") for c in calls.values())
+                        _lp, _lc = _live_code(_raw)
+                        if _lc is not None: live = {"path": (_lp or "").split("/")[-1], "lines": _lc.count("\n") + 1, "chars": len(_lc)}
+                    except Exception: pass
+                if st != tick.get("sent"): tick["sent"] = st; emit(dict({"status": st, "status_t0": int(tick["t0"] * 1000)}, **({"code_live": live} if live else {})))   # only when the text changes; the page counts the seconds itself
         threading.Thread(target=_ticker, daemon=True).start()
         n_lines, last_seen = 0, (0, time.time())   # loop guard: a stuck model (repeating, or only blank tokens) is cut off
         for line in r:
@@ -822,7 +957,7 @@ def chat(h, body):
                 if seen > last_seen[0]: last_seen = (seen, time.time())
                 stuck = time.time() - last_seen[1] > 45 or (len(tail) >= 3000 and len(zlib.compress(tail.encode())) < 300)
                 if stuck:
-                    r.close(); stream_err = "The model got stuck repeating itself, so Rivet stopped it. Try again, or try another model."
+                    r.close(); stream_err = "The model got stuck repeating itself, so Qwernel stopped it. Try again, or try another model."
                     break
             line = line.decode("utf-8", "replace").strip()
             if not line.startswith("data:") or line == "data: [DONE]": continue
@@ -864,6 +999,11 @@ def chat(h, body):
                 if ("gpt-oss" in mid or "pi-3" in mid) and "<|" in text:   # 3 Dec: gpt-oss markers leaked into the live answer ("<|message|>17 x 23")
                     if re.search(r"<\|[a-z]*\|?$", text): continue              # half-sent marker: wait for the rest
                     text = HARMONY_TOK.sub("", re.sub(r"^\s*<\|channel\|>\s*final", "", text))
+                if ("deepseek" in mid or mid in PROMPT_THINK) and re.match(r"\s*<{1,2}\s*think\s*>", text):     # 3 Dec: R1 reasoning that arrives as plain text goes to the Thought step
+                    tb, sep, rest = re.sub(r"^\s*<{1,2}\s*think\s*>", "", text).partition("</think>")   # 4 Dec: was named `body`, which clobbered the request -> "'str' object has no attribute 'get'"
+                    emit({"think_replace": tb.strip()}); raw_think = tb
+                    if not sep: continue
+                    text = re.sub(r"<think>.*?(</think>|$)", "", rest, flags=re.S).lstrip("\n")   # small models sometimes add more think blocks after the answer
                 if text.startswith("thought\n") or text == "thought": text = text[7:].lstrip("\n")   # Gemma's leaked thought marker
                 m = GEMMA_THOUGHT.search(text)          # Gemma sometimes leaks its thinking as text
                 if m: emit({"think_replace": m.group(1)}); text = GEMMA_THOUGHT.sub("", text); emit({"text_replace": text})
@@ -892,6 +1032,19 @@ def chat(h, body):
                             calls[_i] = {"id": uuid.uuid4().hex[:12], "name": _c.func.id, "args": json.dumps({k.arg: _ast.literal_eval(k.value) for k in _c.keywords})}
                     if calls: text = ""
                 except Exception: pass
+        if not calls and schemas and text and '"name"' in text:   # 4 Dec: a tool call written as JSON text (```json {...}```, <tool_call>{...}, bare) -> run it for real
+            _names = {x["function"]["name"] for x in schemas}
+            _dec, _found, _first = json.JSONDecoder(), [], None
+            for _m in re.finditer(r"\{", text):
+                try: _o, _end = _dec.raw_decode(text, _m.start())
+                except Exception: continue
+                if isinstance(_o, dict) and _o.get("name") in _names and isinstance(_o.get("arguments", _o.get("parameters", {})), (dict, str)):
+                    _a = _o.get("arguments", _o.get("parameters", {}))
+                    _found.append({"id": uuid.uuid4().hex[:12], "name": _o["name"], "args": _a if isinstance(_a, str) else json.dumps(_a)})
+                    if _first is None: _first = _m.start()
+            if _found:
+                for _i, _c in enumerate(_found[:8]): calls[_i] = _c
+                text = re.sub(r"(```(?:json)?|<tool_call>)\s*$", "", text[:_first]).strip()   # anything after the call (e.g. a made-up "Result:") is dropped
         if not calls and text and "code" in groups and any(x["function"]["name"] == "show_code" for x in schemas):   # ANY model that pastes code: save it to the editor
             _blocks = re.findall(r"```([\w+-]*)\n(.*?)```", text, re.S)          # small models paste code instead of using the editor: save it for them
             _big = [b for b in _blocks if b[1].count("\n") >= (6 if ("pico" in mid or "esp32" in mid) else 15)]
@@ -904,6 +1057,12 @@ def chat(h, body):
                 calls[0] = {"id": uuid.uuid4().hex[:12], "name": "show_code", "args": json.dumps({"path": _path, "content": _code})}
                 text = re.sub(r"```[\w+-]*\n.*?```", "", text, count=1, flags=re.S).strip()   # the real "Wrote file" step shows once it has actually run
         text = re.sub(r"(?:<\|[a-z_]+\|?>|<[a-z_]+\|>)", "", text).strip()
+        if not calls and body.get("_wrote") and "```" in text:      # 4 Dec (the owner): code written to Code Studio is not shown again in the chat
+            _f = sorted({w.split("/")[-1] for w in body["_wrote"] if w})
+            _new = re.sub(r"```[\w+-]*\n(?:[^\n]*\n){8,}?[^\n]*?```", lambda m_: "", text, flags=re.S)
+            if _new != text:
+                text = re.sub(r"\n{3,}", "\n\n", _new).strip() + ("\n\n" if _new.strip() else "") + f"(The code is in Code Studio: {', '.join(_f) or 'the open file'}.)"
+                emit({"text_replace": text})
         tick["run"] = False                              # stream finished: stop the progress ticker
         if early[0]:                                     # cut off a whole-file rewrite before it was written: make it edit lines instead
             convo += [{"role": "assistant", "content": text or f"(I started rewriting {early[0]} from scratch.)"},
@@ -933,7 +1092,33 @@ def chat(h, body):
         if prefix:
             text = (prefix + (" " if prefix and text and not prefix.endswith((" ", "\n")) else "") + text).strip(); prefix = ""
         STALL = re.compile(r"(i(?:'| a)m (?:now |going to |about to )?(?:continu|search|look|check|start|try)|i will (?:now )?(?:continu|search|look|check)|let me (?:now )?(?:continu|search|look|check)|now i(?:'|wi)ll)[^.\n]{0,80}[.!:]?\s*$", re.I)
-        if not stop.is_set() and not calls and schemas and round_ < 8 and not body.get("_nudged_" + str(round_)) and STALL.search(text[-200:]):
+        # 4 Dec: a long tool call the engine could not parse ("No function provided") used to vanish silently: 6,700 chars of game code lost
+        if not stop.is_set() and not calls and schemas and len(tool_raw) > 200 and not body.get("_lostcall_" + str(round_)):
+            body["_lostcall_" + str(round_)] = True
+            convo += [{"role": "assistant", "content": text or "(tool call)"}, {"role": "user", "content": "Your last tool call was cut off or malformed, so nothing ran and nothing was saved. Call the tool again now with every required argument (for show_code: path and the complete content). If the file is long, write the first part with show_code and add the rest with append_code."}]
+            emit({"status": "Retrying the tool call"}); emit({"text_replace": ""}); continue
+        _askt = re.search(r"\b(use (the |your )?(\w+ )?(tool|calculator|search)|search (the web|online)|look (it|this|that) up|check online|google it)\b", str(last.get("content") or ""), re.I)
+        if not stop.is_set() and not calls and schemas and _askt and not any(m.get("tool_calls") for m in added) and not body.get("_toolask_nudged"):
+            body["_toolask_nudged"] = True        # 4 Dec: DeepSeek was asked to use the calculator, skipped it and got the sum wrong
+            convo += [{"role": "assistant", "content": text or "(answered without tools)"}, {"role": "user", "content": f"You were asked to {_askt.group(0)} but didn't call any tool. Call the right tool now, then give the answer from its result."}]
+            emit({"status": "Using the tool you asked for"}); emit({"text_replace": ""}); continue
+        _open = [x["text"] for x in PLANS.get(cid, []) if x["status"] in ("todo", "doing")]
+        if not stop.is_set() and not calls and schemas and _open and body.get("_plan_touched") and not body.get("_plan_nudged"):
+            body["_plan_nudged"] = True
+            convo += [{"role": "assistant", "content": text or "(stopped)"}, {"role": "user", "content": "Your plan still has open items: " + "; ".join(_open[:6]) + ". Carry on with the next one. If one can't be done, mark it skipped with the plan tool and say why in one line. No need to rush or apologise."}]
+            emit({"status": "Checking the plan"}); emit({"text_replace": ""}); continue
+        # 4 Dec (the owner): "Ok. On it now." and the reply just ends: a short promise with nothing delivered -> send it back to work (twice at most)
+        PROMISE = re.compile(r"\b(on it|working on (it|that|this)|doing (it|that|this) now|will do|right away|right on it|coming (right )?up|give me a (sec|second|moment|minute)|one (sec|moment|minute)|hang on|bear with me|starting (now|on it|it now)|getting (on|started)|let'?s (do|get|go|start)|sure thing|consider it done|i'?m on it|i'?ll (get|start|begin|do|handle|take care)|be right back|stand by|in progress|processing( your request)?)\b", re.I)
+        _plain = re.sub(r"\s+", " ", text or "").strip()
+        if (not stop.is_set() and not calls and round_ < 10 and body.get("_promise_n", 0) < 2 and len(_plain) < 320
+                and PROMISE.search(_plain) and "```" not in _plain):
+            body["_promise_n"] = body.get("_promise_n", 0) + 1
+            convo += [{"role": "assistant", "content": text or "(on it)"}, {"role": "user", "content": (
+                "You said you'd do it, but your reply ended without doing anything. Do the whole task now, in this reply, using your tools: don't announce it, just do it."
+                if schemas else "You said you'd do it, but your reply ended. Write the complete answer now.")}]
+            emit({"status": "Keeping it going"}); emit({"text_replace": ""}); continue
+        STALL2 = re.compile(r"(?:(?:^|[.!?\n]\s*)(?:ok(?:ay)?,?\s+|now,?\s+|first,?\s+|next,?\s+|great[.!]?\s+)?(?:let me|let's|i'll|i will|i'm going to|i am going to|i'm now going to|now i'll|i'm about to)\s+(?!know\b|be\b|leave\b|wait\b|explain\b)[a-z][^.\n]{0,160}[.!:]?|:)\s*$", re.I)   # 4 Dec: car-game chat stalled 4x on "Now let me test the game:" / "I'll create the main HTML file:"
+        if not stop.is_set() and not calls and schemas and round_ < 8 and not body.get("_nudged_" + str(round_)) and (STALL.search(text[-200:]) or STALL2.search(text[-200:])):
             body["_nudged_" + str(round_)] = True
             convo += [{"role": "assistant", "content": text}, {"role": "user", "content": "Do it now: call the tool instead of describing what you will do."}]
             emit({"status": "Keeping it going"}); emit({"text_replace": ""}); continue
@@ -991,6 +1176,58 @@ def chat(h, body):
         # run every approved tool call AT THE SAME TIME (different tool groups truly in parallel), results kept in order
         results = {}
         def _run(tc, g, real, args, name):
+            if name == "plan":
+                its = []
+                for it in (args.get("items") or [])[:30]:
+                    if isinstance(it, str): it = {"text": it, "status": "todo"}
+                    if not isinstance(it, dict): continue
+                    t = re.sub(r"\s+", " ", str(it.get("text", ""))).strip()[:120]
+                    st = str(it.get("status", "todo")).lower()
+                    if t: its.append({"text": t, "status": st if st in ("todo", "doing", "done", "skipped") else "todo"})
+                PLANS[cid] = its; body["_plan_touched"] = True; emit({"plan": its})
+                left = [x["text"] for x in its if x["status"] in ("todo", "doing")]
+                results[tc["id"]] = (f"Plan saved: {len(its) - len(left)}/{len(its)} done." + (f" Next: {left[0]}. Take it one step at a time." if left else " Everything is ticked off: write your answer.")) if its else "Plan cleared."
+                emit({"tool_result": results[tc["id"]], "id": tc["id"]}); return
+            if name == "ask_user":                    # 4 Dec (the owner): Claude-style question card in Qwernel
+                qs = []
+                for q in (args.get("questions") or [])[:4]:
+                    if not isinstance(q, dict) or not str(q.get("question", "")).strip(): continue
+                    ops = [o if isinstance(o, dict) else {"label": str(o)} for o in (q.get("options") or [])][:4]
+                    qs.append({"question": str(q["question"])[:300], "header": str(q.get("header") or "")[:24], "multi": bool(q.get("multi")),
+                               "options": [{"label": str(o.get("label", ""))[:80], "description": str(o.get("description") or "")[:160]} for o in ops if str(o.get("label", "")).strip()]})
+                if not qs:
+                    results[tc["id"]] = "No questions given."; emit({"tool_result": results[tc["id"]], "id": tc["id"]}); return
+                aid = uuid.uuid4().hex; ev = threading.Event(); ASKS[aid] = [ev, None]
+                emit({"ask": {"id": aid, "questions": qs}, "id": tc["id"]})
+                waited = 0
+                while not ev.wait(1):
+                    waited += 1
+                    if stop.is_set() or waited > 3600: break
+                ans = ASKS.pop(aid, [None, None])[1]
+                if not ans: res = "The user skipped the questions (or didn't answer). Go with sensible defaults and say which you chose."
+                else:
+                    res = "The user answered:\n" + "\n".join(f"- {qs[i]['question']} -> {a if a else '(skipped)'}" for i, a in enumerate(ans[:len(qs)]))
+                results[tc["id"]] = res; emit({"ask_done": aid}); emit({"tool_result": res, "id": tc["id"]}); return
+            if name in ("remember", "forget"):
+                lines = [l for l in (open(MEMFILE).read().splitlines() if os.path.exists(MEMFILE) else []) if l.strip()]
+                if name == "remember":
+                    nt = re.sub(r"\s+", " ", str(args.get("note", ""))).strip()[:300]
+                    if re.search(r"(?i)\b(password|passcode|api[ _-]?key|secret|token)\b\s*[:=]", nt): res = "Not saved: memory never keeps passwords or keys."
+                    elif not nt: res = "Empty note."
+                    elif any(nt.lower() in l.lower() for l in lines): res = "Already in memory."
+                    else:
+                        lines.append(f"- {nt} ({time.strftime('%d %b %Y')})"); lines = lines[-200:]
+                        open(MEMFILE, "w").write("\n".join(lines) + "\n"); res = f"Saved to memory ({len(lines)} notes)."
+                else:
+                    t = str(args.get("text", "")).strip().lower()
+                    keep = [l for l in lines if not (t and t in l.lower())]
+                    open(MEMFILE, "w").write("\n".join(keep) + ("\n" if keep else "")); res = f"Removed {len(lines) - len(keep)} note(s)."
+                results[tc["id"]] = res; emit({"tool_result": res, "id": tc["id"]}); return
+            if name == "note_to_self":
+                nt = re.sub(r"\s+", " ", str(args.get("note", ""))).strip()[:400]
+                if nt: NOTES.setdefault(cid, []).append(nt); NOTES[cid] = NOTES[cid][-12:]
+                results[tc["id"]] = "Noted. You'll see your notes after each tool result." if nt else "Empty note."
+                emit({"tool_result": results[tc["id"]], "id": tc["id"]}); return
             if name == "rename_chat":
                 t = re.sub(r"\s+", " ", str(args.get("title", ""))).strip().strip('"')[:60]
                 if t:
@@ -1006,6 +1243,24 @@ def chat(h, body):
                 results[tc["id"]] = "\n".join(c.get("text", "[image]") for c in out.get("content", []))
             except Exception as e: results[tc["id"]] = f"Error: {e}"
             emit({"tool_result": results[tc["id"]][:4000], "id": tc["id"]})
+            # 4 Dec (the owner, "like Lovable"): a written/edited web page becomes an artifact: live preview panel + card in the chat
+            _vw = re.search(r"Viewer: (3d/[\w-]+/view\.html)", str(results.get(tc["id"], ""))) if g == "3d" else None
+            if _vw:
+                _k = (cid, _vw.group(1)); ART_V[_k] = ART_V.get(_k, 0) + 1
+                emit({"artifact": {"path": _vw.group(1), "title": "3D · " + _vw.group(1).split("/")[1], "version": ART_V[_k], "t": int(time.time() * 1000)}})
+            if g == "code" and real in ("show_code", "append_code", "edit_code", "edit_lines") and not str(results[tc["id"]]).startswith("Error"):
+                body.setdefault("_wrote", []).append(str(args.get("path") or ""))
+                try:
+                    _p = str(args.get("path") or "").strip()
+                    _p = re.sub(r"^(~/Code/|/Users/[^/]+/Code/|\./Code/|Code/)", "", os.path.expanduser(_p) if _p.startswith("~") and not _p.startswith("~/Code") else _p)
+                    _p = re.sub(r"^" + re.escape(os.path.join(H, "Code")) + "/", "", _p)
+                    if re.search(r"\.html?$", _p, re.I) and ".." not in _p:
+                        _t = ""
+                        try: _t = (re.search(r"<title>(.*?)</title>", open(os.path.join(H, "Code", _p), errors="replace").read(), re.S | re.I) or [None, ""])[1].strip()
+                        except Exception: pass
+                        _k = (cid, _p); ART_V[_k] = ART_V.get(_k, 0) + 1
+                        emit({"artifact": {"path": _p, "title": _t[:80] or os.path.basename(_p), "version": ART_V[_k], "t": int(time.time() * 1000)}})
+                except Exception: pass
         if len(todo) > 1: emit({"status": f"Running {len(todo)} tools at once"})
         ths = [threading.Thread(target=_run, args=t, daemon=True) for t in todo]
         for t in ths: t.start()
@@ -1014,6 +1269,11 @@ def chat(h, body):
         for (tc, g, real, args, name) in todo:
             tm = {"role": "tool", "tool_call_id": tc["id"], "content": results.get(tc["id"], "")[:12000]}
             convo.append(tm); added.append(tm)
+        if todo and (PLANS.get(cid) or NOTES.get(cid)) and convo and convo[-1].get("role") == "tool":
+            rem = ""
+            if PLANS.get(cid): rem += "\n\n[Your plan: " + " · ".join(("✓ " if x["status"] == "done" else "– " if x["status"] == "skipped" else "▶ " if x["status"] == "doing" else "☐ ") + x["text"] for x in PLANS[cid]) + "]"
+            if NOTES.get(cid): rem += "\n[Your notes: " + " | ".join(NOTES[cid]) + "]"
+            convo[-1] = dict(convo[-1], content=convo[-1]["content"] + rem)
         if stop.is_set(): break
         emit({"text_replace": ""})
     dt = time.time() - t0
@@ -1025,6 +1285,7 @@ def compact(body):
     """Summarise older messages so the chat can keep going. Long chats are summarised in chunks
     that fit the model's memory: summary so far + next chunk -> new summary."""
     mid = body.get("model")
+    if mid == "aran/raspberry-pi-3": mid = JETSON
     if not mid or mid not in loaded(): mid = next((m for m in loaded() if m in MINFO), None) or "aran/esp32-s3"
     err = ensure_loaded(mid, lambda s: None)
     if err: return {"error": err}
@@ -1063,6 +1324,7 @@ def compact(body):
 
 def make_title(body):
     mid = body.get("model")
+    if mid == "aran/raspberry-pi-3": mid = JETSON
     if not mid or mid not in loaded(): mid = next(iter(loaded()), None)
     if not mid: return ""
     msgs = [{"role": "system", "content": "[[think:off]]You write short chat titles."},
@@ -1147,7 +1409,7 @@ def _slot(msgs):
     ia = next((i for i in range(len(msgs) - 1, iu, -1) if msgs[i].get("role") == "assistant" and not msgs[i].get("hidden")), None)
     return iu, ia
 
-INTERRUPTED = "Rivet stopped while this reply was running (restart or crash). Everything it did up to then is saved above. Press Continue to carry on from here."
+INTERRUPTED = "Qwernel stopped while this reply was running (restart or crash). Everything it did up to then is saved above. Press Continue to carry on from here."
 def merge_reply(snap, interrupted):
     """Write a reply (finished or interrupted) into its chat file, unless the page already saved the finished version."""
     cid = snap["cid"]
@@ -1173,10 +1435,10 @@ def merge_reply(snap, interrupted):
             for tc in a["tool_calls"]:
                 if tc["id"] not in have:
                     r = res.get(tc["id"])
-                    added.append({"role": "tool", "tool_call_id": tc["id"], "content": r if r is not None else "Interrupted: Rivet stopped before this tool finished."})
+                    added.append({"role": "tool", "tool_call_id": tc["id"], "content": r if r is not None else "Interrupted: Qwernel stopped before this tool finished."})
                     have.add(tc["id"])
         for p in m.get("parts", []):
-            if p.get("k") == "tool" and p.get("result") is None: p["result"] = "Interrupted: Rivet stopped before this tool finished."
+            if p.get("k") == "tool" and p.get("result") is None: p["result"] = "Interrupted: Qwernel stopped before this tool finished."
         m["partial"] = True; m["error"] = INTERRUPTED
     else: m["partial"] = False
     hidden = [dict(x, hidden=True) for x in added if x.get("role") != "assistant" or x.get("tool_calls")]
@@ -1195,7 +1457,7 @@ def finish_job(job, interrupted=False):
     except Exception as e: print("job finish failed:", e, flush=True)
 
 def recover_jobs():
-    """At startup: any reply that was still running when Rivet stopped goes into its chat, marked interrupted."""
+    """At startup: any reply that was still running when Qwernel stopped goes into its chat, marked interrupted."""
     for f in sorted(os.listdir(JOBDIR)):
         p = os.path.join(JOBDIR, f)
         if f.endswith(".tmp"):
@@ -1230,8 +1492,8 @@ def list_chats():
 # ---------------------------------------------------------------- private chats (encrypted, Touch ID)
 # Private chats live only in ~/Rivet/private/chats as AES-256-GCM files. The key is made by rivet-vault from a
 # Secure Enclave key that needs Touch ID (or the Mac password), is kept in RAM only while unlocked, and is
-# forgotten on Lock, after 15 minutes idle, or when Rivet quits. Every private request must carry the per-unlock
-# token that only the Rivet window that unlocked it holds, so nothing else on the Mac can read them.
+# forgotten on Lock, after 15 minutes idle, or when Qwernel quits. Every private request must carry the per-unlock
+# token that only the Qwernel window that unlocked it holds, so nothing else on the Mac can read them.
 PRIV = os.path.join(HERE, "private"); PRIV_CHATS = os.path.join(PRIV, "chats")
 VAULT_BIN = os.path.join(HERE, "vault", "rivet-vault")
 VAULT = {"key": None, "token": None, "at": 0.0}
@@ -1343,16 +1605,16 @@ class Handler(BaseHTTPRequestHandler):
         p = self.path.split("?")[0]
         if not self.is_local() and p == "/" and "k=" in self.path:          # pairing link from the QR code
             ip = self.real_ip(); c = cfg()
-            if bad_tries.get(ip, 0) >= 10: return self.send(429, b"Too many attempts. Restart Rivet on the Mac.", "text/plain")
+            if bad_tries.get(ip, 0) >= 10: return self.send(429, b"Too many attempts. Restart Qwernel on the Mac.", "text/plain")
             key = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("k", [""])[0]
             if c.get("phone") and c.get("token") and secrets.compare_digest(key, c["token"]):
                 self.send_response(302); self.send_header("Location", "/")
                 secure = "; Secure" if self.relayed() else ""     # over the HTTPS relay, mark the token cookie Secure so it can't leak over plain HTTP
                 self.send_header("Set-Cookie", f"rivet_k={c['token']}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict{secure}"); self.end_headers(); return
             bad_tries[ip] = bad_tries.get(ip, 0) + 1; time.sleep(1)
-            return self.send(403, b"That link is old or wrong. Scan the QR code in Rivet again.", "text/plain")
+            return self.send(403, b"That link is old or wrong. Scan the QR code in Qwernel again.", "text/plain")
         if not self.authed():
-            return self.send(403, b"Open Rivet on your Mac, turn on Phone access and scan the QR code.", "text/plain")
+            return self.send(403, b"Open Qwernel on your Mac, turn on Phone access and scan the QR code.", "text/plain")
         if p == "/phone":
             c = cfg(); ip = lan_ip()
             relay = (c.get("relay") or "").rstrip("/")
@@ -1368,6 +1630,27 @@ class Handler(BaseHTTPRequestHandler):
                                    "groups": {k: v[0] for k, v in GROUPS.items()}, "voice": {k: voice.get(k) for k in ("on", "voice", "ready")},
                                    "loaded": list(loaded()), "workspace": f"http://127.0.0.1:{WS_PORT}/"})
         if p == "/sys": return self.send(200, SYS)
+        if p == "/settings/info":    # 4 Dec: Settings app: memory file, RAM controller, pet state
+            pet_on = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/com.rivet.pet"], capture_output=True).returncode == 0
+            mem = open(MEMFILE).read() if os.path.exists(MEMFILE) else ""
+            return self.send(200, {"memory": mem, "pet": pet_on, "ram": {k: RAMCTL[k] for k in ("cap", "hi", "lo", "level", "why")},
+                                   "engines": {m: ENG_BUDGET.get(m) for m in STREAMED if eng_up(m)}})
+        if p == "/pet":     # 4 Dec: the corner pet (~/Rivet/pet) asks what Qwernel is doing. Private replies show only "Working..."
+            js = [(k, j) for k, j in list(JOBS.items()) if isinstance(j, Job)]
+            run = [(k, j) for k, j in js if not j.done]
+            out = {"busy": bool(run), "last_done": max((j.at for k, j in js if j.done), default=0), "now": time.time()}
+            if run:
+                k, j = max(run, key=lambda x: x[1].started)
+                st = label = tool = ""
+                if k not in PRIVATE_JOBS:
+                    for e in reversed(j.events):
+                        if not st and e.get("status"): st = str(e["status"])
+                        if not label and e.get("label"): label = str(e["label"])
+                        if not tool and e.get("tool"): tool = str(e["tool"])
+                        if st and label and tool: break
+                out.update(status=(st or "Working…")[:70], label=label, tool=tool, secs=int(time.time() - j.started),
+                           approve=any("approve" in e for e in j.events[-4:]))
+            return self.send(200, out)
         if p == "/jobs": return self.send(200, {k: {"done": j.done, "events": len(j.events)} for k, j in JOBS.items() if k not in PRIVATE_JOBS})
         if p == "/vault": return self.send(200, {"exists": vault_exists(), "unlocked": bool(VAULT["key"]) and self.is_local()})
         if p == "/prompt":
@@ -1440,6 +1723,37 @@ class Handler(BaseHTTPRequestHandler):
             ev = pauses.get(body.get("chat_id"))
             if ev: ev.set() if p == "/pause" else ev.clear()
             return self.send(200, {"ok": bool(ev)})
+        if p in ("/code/save", "/code/run"):     # 4 Dec: right-click a code block in the chat -> Move to code workspace / Run
+            code = str(body.get("code") or ""); lang = str(body.get("lang") or "").lower().strip()
+            if not code.strip(): return self.send(400, {"error": "empty code"})
+            ext = {"python": "py", "py": "py", "python3": "py", "javascript": "js", "js": "js", "node": "js", "mjs": "mjs", "html": "html", "htm": "html",
+                   "bash": "sh", "sh": "sh", "shell": "sh", "zsh": "sh", "console": "sh", "css": "css", "json": "json", "swift": "swift", "typescript": "ts", "ts": "ts",
+                   "c": "c", "cpp": "cpp", "c++": "cpp", "go": "go", "rust": "rs", "java": "java", "sql": "sql", "yaml": "yaml", "yml": "yaml", "markdown": "md", "md": "md"}.get(lang)
+            if not ext: ext = "html" if re.search(r"<(!doctype|html|body|canvas|script)\b", code, re.I) else "py" if re.search(r"^\s*(def |import |print\()", code, re.M) else "txt"
+            name = str(body.get("name") or "") or f"chat-{time.strftime('%H%M%S')}.{ext}"
+            try:
+                out = child("code").rpc("tools/call", {"name": "show_code", "arguments": {"path": name, "content": code}})
+                saved = "\n".join(c.get("text", "") for c in out.get("content", []))
+                if saved.startswith("Error"): return self.send(200, {"error": saved, "path": name})
+                if p == "/code/save": return self.send(200, {"path": name, "note": saved})
+                out = child("code").rpc("tools/call", {"name": "run_code", "arguments": {"path": name}})
+                return self.send(200, {"path": name, "output": "\n".join(c.get("text", "") for c in out.get("content", []))})
+            except Exception as e: return self.send(200, {"error": str(e), "path": name})
+        if p == "/prewarm":       # 4 Dec: start loading the model while the user is still typing (no RAM a sent message wouldn't use)
+            mid = body.get("model") or "auto"
+            if mid == "auto": mid = auto_pick(str(body.get("text") or ""), False, bool(body.get("tools")))
+            busy_now = any(not j.done for j in list(JOBS.values()) if hasattr(j, "done"))
+            if mid in STREAMED and not busy_now and not eng_up(mid) and not load_lock.locked():
+                def _warm(m=mid):
+                    try:
+                        if ensure_engine(m, lambda s: None, bool(body.get("speed"))) is None:
+                            last_use[0] = time.time()
+                            urllib.request.urlopen(urllib.request.Request(eng_url(m) + "/v1/completions", json.dumps({"model": "default_model", "prompt": "hi", "max_tokens": 1}).encode(), {"Content-Type": "application/json"}), timeout=120).read()
+                            last_use[0] = time.time()
+                    except Exception: pass
+                threading.Thread(target=_warm, daemon=True).start()
+                return self.send(200, {"warming": mid})
+            return self.send(200, {"warming": None})
         if p == "/stop":
             ev = stops.get(body.get("chat_id"))
             if pauses.get(body.get("chat_id")): pauses[body.get("chat_id")].clear()
@@ -1449,6 +1763,21 @@ class Handler(BaseHTTPRequestHandler):
             for a in list(approvals.values()): a[0].set()
             if voice.get("ready"): voice["stop"]()
             return self.send(200, {})
+        if p == "/settings/memory":     # 4 Dec: edit the memory file from Settings
+            txt = str(body.get("text") or "")
+            if re.search(r"(?i)\b(password|passcode|api[ _-]?key|secret|token)\b\s*[:=]", txt): return self.send(400, {"error": "Memory can't hold passwords or keys."})
+            open(MEMFILE, "w").write(txt.strip() + ("\n" if txt.strip() else "")); return self.send(200, {"ok": True})
+        if p == "/settings/pet":        # 4 Dec: desktop pet on/off (its launch agent)
+            plist = os.path.join(H, "Library/LaunchAgents/com.rivet.pet.plist"); uid = os.getuid()
+            if body.get("on"): r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", plist], capture_output=True, text=True)
+            else: r = subprocess.run(["launchctl", "bootout", f"gui/{uid}/com.rivet.pet"], capture_output=True, text=True)
+            return self.send(200, {"ok": True, "on": bool(body.get("on"))})
+        if p == "/answer":                         # 4 Dec: answers from the question card (list of strings, one per question; null = skipped all)
+            a = ASKS.get(body.get("id"))
+            if a:
+                ans = body.get("answers")
+                a[1] = [str(x)[:500] for x in ans] if isinstance(ans, list) else None; a[0].set()
+            return self.send(200, {"ok": bool(a)})
         if p == "/approve":
             a = approvals.get(body.get("id"))
             if a: a[1] = bool(body.get("allow")); a[2] = bool(body.get("always")); a[0].set()
@@ -1582,7 +1911,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     import signal
-    def _on_term(sig, frame):                      # quitting Rivet: save every running reply first, then exit as before
+    def _on_term(sig, frame):                      # quitting Qwernel: save every running reply first, then exit as before
         flush_jobs(); signal.signal(sig, signal.SIG_DFL); os.kill(os.getpid(), sig)
     for _sig in (signal.SIGTERM, signal.SIGHUP): signal.signal(_sig, _on_term)
     recover_jobs()
@@ -1591,4 +1920,4 @@ if __name__ == "__main__":
         try: srv = ThreadingHTTPServer((host, PORT), Handler); break
         except OSError: time.sleep(0.5)
     srv.daemon_threads = True
-    print(f"Rivet on http://127.0.0.1:{PORT}", flush=True); srv.serve_forever()
+    print(f"Qwernel on http://127.0.0.1:{PORT}", flush=True); srv.serve_forever()

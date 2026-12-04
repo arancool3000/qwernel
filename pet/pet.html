@@ -1,0 +1,128 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- 4 Dec: Qwernel's corner pet, a little chip bot. Shown in a transparent always-on-top panel by RivetPet.app; the Swift side calls pet.state(), pet.look(), pet.hover(). -->
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;-webkit-user-select:none;user-select:none;cursor:default}
+#wrap{position:absolute;right:10px;bottom:6px;width:92px;height:112px}
+#bot{position:absolute;left:0;bottom:12px;width:92px;height:100px;animation:bob 3.4s ease-in-out infinite;transform-origin:50% 100%}
+#shadow{position:absolute;left:24px;bottom:0;width:44px;height:8px;border-radius:50%;background:rgba(0,0,0,.3);filter:blur(2px);animation:shade 3.4s ease-in-out infinite}
+svg{width:100%;height:100%;overflow:visible}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes shade{0%,100%{transform:scaleX(1);opacity:.9}50%{transform:scaleX(.85);opacity:.6}}
+.eye{transition:transform .18s ease-out}
+.lid{transform-box:fill-box;transform-origin:50% 50%;animation:blink 5.2s infinite}.lid2{animation-delay:.05s}
+@keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.happy-eye,.sleep-eye{opacity:0}
+/* pin-1 status light */
+#led{transition:fill .3s}#ledglow{opacity:.25;transform-box:fill-box;transform-origin:50% 50%}
+/* legs */
+.leg{transform-box:fill-box;transform-origin:50% 0}
+/* busy: legs walk on the spot, arms tap, the light pulses, a scan line runs over the screen */
+.busy #bot{animation-duration:1.4s}.busy #shadow{animation-duration:1.4s}
+.busy .leg.l1{animation:step .5s ease-in-out infinite}.busy .leg.l2{animation:step .5s ease-in-out .25s infinite}
+@keyframes step{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.55)}}
+.busy .arm.a1{animation:tap .7s ease-in-out infinite}.busy .arm.a2{animation:tap .7s ease-in-out .35s infinite}
+.arm{transform-box:fill-box;transform-origin:50% 50%}
+@keyframes tap{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.busy #ledglow,.ask #ledglow{animation:pulse 1s ease-in-out infinite}.ask #ledglow{animation-duration:.55s}
+@keyframes pulse{0%,100%{opacity:.15;transform:scale(.8)}50%{opacity:.9;transform:scale(1.6)}}
+#scan{opacity:0}.busy #scan{animation:scan 1.6s linear infinite}
+@keyframes scan{0%{opacity:0;transform:translateY(0)}10%{opacity:.55}90%{opacity:.55}100%{opacity:0;transform:translateY(26px)}}
+/* happy: hop, ^ ^ eyes */
+.happy #bot{animation:hop .55s cubic-bezier(.3,.7,.4,1) 1,bob 3.4s ease-in-out .55s infinite}
+@keyframes hop{0%{transform:translateY(0) scale(1,1)}18%{transform:translateY(0) scale(1.06,.92)}50%{transform:translateY(-16px) scale(.96,1.05)}82%{transform:translateY(0) scale(1.05,.94)}100%{transform:translateY(0) scale(1)}}
+.happy .eye-dot{opacity:0}.happy .happy-eye{opacity:1}
+/* sleep: dim screen, closed eyes, z z */
+.sleep #bot{animation:bob 6s ease-in-out infinite}.sleep #shadow{animation-duration:6s}
+.sleep .eye-dot{opacity:0}.sleep .sleep-eye{opacity:1}.sleep #led{fill:#2f5a45}.sleep #screen{fill:#030805}
+.off #wrap{filter:grayscale(.85) opacity(.7)}
+.z{position:absolute;font:700 13px -apple-system,system-ui,sans-serif;color:#7fbf9f;opacity:0}
+.sleep .z{animation:z 3.6s ease-out infinite}.sleep .z2{animation-delay:1.2s}.sleep .z3{animation-delay:2.4s}
+@keyframes z{0%{opacity:0;transform:translate(0,0) scale(.7)}20%{opacity:1}100%{opacity:0;transform:translate(14px,-30px) scale(1.15)}}
+.hover #bot{filter:drop-shadow(0 0 7px rgba(92,255,176,.45))}
+/* bubble */
+#bubble{position:absolute;right:96px;bottom:70px;max-width:170px;padding:7px 10px;border-radius:12px 12px 3px 12px;background:#0d1a14;color:#f6efe4;
+  font:500 11.5px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;pointer-events:none}
+#bubble.on{opacity:1;transform:none}#bubble b{color:#5cffb0;font-weight:600}#bubble .t{color:#a49cc0;font-variant-numeric:tabular-nums;margin-left:4px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head>
+<body class="idle">
+<div id="bubble"></div>
+<div id="wrap">
+  <div class="z z1" style="right:8px;top:10px">z</div><div class="z z2" style="right:2px;top:4px">z</div><div class="z z3" style="right:-4px;top:-2px">z</div>
+  <div id="shadow"></div>
+  <div id="bot">
+    <svg viewBox="0 0 120 130">
+      <defs>
+        <linearGradient id="pcb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f8a4c"/><stop offset="1" stop-color="#0f5a31"/></linearGradient>
+        <linearGradient id="ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2a2e"/><stop offset=".55" stop-color="#141416"/><stop offset="1" stop-color="#0a0a0b"/></linearGradient>
+        <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d48a"/><stop offset=".5" stop-color="#d9a842"/><stop offset="1" stop-color="#a87a22"/></linearGradient>
+        <linearGradient id="pin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9aa0a6"/><stop offset=".5" stop-color="#eef1f3"/><stop offset="1" stop-color="#8b9196"/></linearGradient>
+        <radialGradient id="g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#5cffb0" stop-opacity=".95"/><stop offset="1" stop-color="#5cffb0" stop-opacity="0"/></radialGradient>
+      </defs>
+      <!-- legs: gold header pins with black plastic spacers -->
+      <g class="leg l1"><rect x="45" y="100" width="6" height="15" rx="1.2" fill="url(#gold)"/><rect x="42.5" y="99" width="11" height="5" rx="1" fill="#1a1a1c"/></g>
+      <g class="leg l2"><rect x="69" y="100" width="6" height="15" rx="1.2" fill="url(#gold)"/><rect x="66.5" y="99" width="11" height="5" rx="1" fill="#1a1a1c"/></g>
+      <rect x="40" y="113" width="16" height="5" rx="2.5" fill="url(#gold)"/><rect x="64" y="113" width="16" height="5" rx="2.5" fill="url(#gold)"/>
+      <!-- arms: gull-wing IC pins -->
+      <path class="arm a1" d="M28 60 h-8 q-3 0 -3 3 v4 h-5" stroke="url(#pin)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="arm a2" d="M92 60 h8 q3 0 3 3 v4 h5" stroke="url(#pin)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- the board -->
+      <rect x="24" y="34" width="72" height="68" rx="9" fill="url(#pcb)"/>
+      <rect x="24.5" y="34.5" width="71" height="67" rx="8.5" fill="none" stroke="#7dffb8" stroke-opacity=".18"/>
+      <!-- gold traces and vias -->
+      <g stroke="url(#gold)" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".85">
+        <path d="M30 40 h8 l4 4"/><path d="M90 40 h-10 l-3 3"/><path d="M30 96 h10 l3 -3"/><path d="M90 96 h-12 l-3 -3"/>
+        <path d="M28 70 h6"/><path d="M92 70 h-6"/><path d="M60 36 v6"/><path d="M52 98 v-4"/><path d="M68 98 v-4"/>
+      </g>
+      <g fill="#0f5a31" stroke="url(#gold)" stroke-width="1.3"><circle cx="38" cy="40" r="2"/><circle cx="80" cy="40" r="2"/><circle cx="40" cy="96" r="2"/><circle cx="78" cy="96" r="2"/><circle cx="34" cy="70" r="1.8"/><circle cx="86" cy="70" r="1.8"/></g>
+      <!-- mounting holes -->
+      <g fill="#0b0b0c" stroke="url(#gold)" stroke-width="1.6"><circle cx="31" cy="41" r="0"/></g>
+      <!-- SMD status LED (pin-1 light) -->
+      <rect x="82" y="44" width="8" height="5" rx="1" fill="#e9e6df" opacity=".9"/>
+      <circle id="ledglow" cx="86" cy="46.5" r="9" fill="url(#g)"/>
+      <rect id="led" x="83.5" y="45" width="5" height="3" rx=".8" fill="#5cffb0"/>
+      <!-- the IC: black epoxy, laser-etched text, pin-1 dimple; its screen is the face -->
+      <rect x="35" y="47" width="50" height="45" rx="5" fill="url(#ic)"/>
+      <path d="M37 49 h20" stroke="#fff" stroke-opacity=".07" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="39.5" cy="51.5" r="1.6" fill="#000" stroke="#333" stroke-width=".5"/>
+      <rect id="screen" x="40" y="55" width="40" height="26" rx="4" fill="#06130d"/>
+      <rect id="scan" x="42" y="57" width="36" height="1.6" rx=".8" fill="#5cffb0"/>
+      <g class="eye" id="eyes">
+        <g class="eye-dot"><g class="lid"><rect x="47" y="63" width="8" height="9" rx="2.5" fill="#5cffb0"/><rect x="48.5" y="64.5" width="2.5" height="2.5" rx="1" fill="#eafff5" opacity=".9"/></g></g>
+        <g class="eye-dot"><g class="lid lid2"><rect x="65" y="63" width="8" height="9" rx="2.5" fill="#5cffb0"/><rect x="66.5" y="64.5" width="2.5" height="2.5" rx="1" fill="#eafff5" opacity=".9"/></g></g>
+        <path class="happy-eye" d="M46 70 Q51 62.5 56 70" stroke="#5cffb0" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path class="happy-eye" d="M64 70 Q69 62.5 74 70" stroke="#5cffb0" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path class="sleep-eye" d="M46 68 Q51 71 56 68" stroke="#5cffb0" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/>
+        <path class="sleep-eye" d="M64 68 Q69 71 74 68" stroke="#5cffb0" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/>
+      </g>
+      <text x="60" y="88.5" text-anchor="middle" font-family="Menlo, monospace" font-size="4.2" fill="#8a8a8e" letter-spacing=".6">QWRNL-01</text>
+    </svg>
+  </div>
+</div>
+<script>
+const B=document.body,bubble=document.getElementById('bubble'),eyes=document.getElementById('eyes');
+let mode='idle',happyUntil=0,lastDone=0;const startT=Date.now()/1000;
+function setMode(m){if(m===mode)return;B.classList.remove(mode);mode=m;B.classList.add(m)}
+function say(html){if(html){bubble.innerHTML=html;bubble.classList.add('on')}else bubble.classList.remove('on')}
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function dur(s){s=Math.max(0,s|0);return s<60?s+'s':Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s'}
+window.pet={
+  state(s){
+    B.classList.toggle('off',!s.up);
+    const now=Date.now();
+    if(s.up&&s.last_done&&lastDone&&s.last_done>lastDone&&!s.busy){happyUntil=now+2600}
+    if(s.up&&s.last_done)lastDone=s.last_done;
+    if(!s.up){setMode('sleep');say('');return}
+    if(s.busy){B.classList.toggle('ask',!!s.approve);setMode('busy');
+      say(s.approve?'<b>Needs your OK</b>':`${s.label?'<b>'+esc(s.label)+'</b> · ':''}${esc(s.status||'Working…')}<span class="t">${dur(s.secs)}</span>`);return}
+    B.classList.remove('ask');
+    if(now<happyUntil){setMode('happy');say('<b>Done!</b>');return}
+    const idle=s.now-Math.max(s.last_done||0,startT);      // dozes off after 10 quiet minutes
+    setMode(idle>600?'sleep':'idle');say('')},
+  look(dx,dy){if(mode==='sleep'||mode==='happy'){eyes.style.transform='';return}
+    eyes.style.transform=`translate(${(dx*4).toFixed(2)}px,${(dy*2.8).toFixed(2)}px)`},
+  hover(on){B.classList.toggle('hover',!!on)}
+};
+</script>
+</body></html>

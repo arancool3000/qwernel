@@ -105,6 +105,32 @@ class DiskPromptCache(_C.LRUPromptCache):
         except Exception as e: _lg.warning(f"[pcache] save failed: {e}")
 S.LRUPromptCache = DiskPromptCache
 mx.set_cache_limit(256 << 20)
+
+# 4 Dec (the owner: "DONT GO INTO SWAP EVER"): the 16 Nov no-swap fix (tools/pin_weights.py) only patched LM Studio's engine. This engine
+# had none, so macOS compressed/swapped an idle Jetson (5.2 of 5.9 GB compressed). Same cure: keep the recommended wired limit and run a
+# tiny GPU task every second while idle (paused while a request is being answered), which keeps the weights wired and out of swap.
+import threading as _kt
+_kbusy, _klock = [0], _kt.Lock()
+_orig_post = S.APIHandler.do_POST
+def _counted_post(self, *a, **k):
+    with _klock: _kbusy[0] += 1
+    try: return _orig_post(self, *a, **k)
+    finally:
+        with _klock: _kbusy[0] -= 1
+S.APIHandler.do_POST = _counted_post
+def _keep_wired():
+    try:
+        rec = int(mx.device_info()["max_recommended_working_set_size"])
+        _real = mx.set_wired_limit
+        mx.set_wired_limit = lambda lim, _r=_real, _rec=rec: _r(max(int(lim), _rec))   # never let anything drop it to 0 at idle
+        _real(rec)
+    except Exception: pass
+    while True:
+        _time.sleep(1)
+        try:
+            if _kbusy[0] <= 0: mx.eval(mx.array(1.0) + 1)
+        except Exception: pass
+if os.environ.get("ES_PIN", "1") == "1": _kt.Thread(target=_keep_wired, daemon=True).start()
 sys.argv = [sys.argv[0], "--model", str(MODEL), "--host", "127.0.0.1", "--port", PORT,
             "--prompt-cache-size", "6", "--prompt-cache-bytes", str(int(os.environ.get("ES_PCACHE_MB", "600")) << 20),
             "--prefill-step-size", "4096", "--max-tokens", "65536", "--decode-concurrency", CONC, "--prompt-concurrency", "1"]

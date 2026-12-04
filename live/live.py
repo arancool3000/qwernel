@@ -2,7 +2,7 @@
 
 ear (Apple on-device streaming STT + echo cancellation + pitch/loudness)
   -> turn-taking, barge-in, prosody summary, sparse varied backchannels
-  -> brain (Pi 3 = gpt-oss 20B streamed from SSD, OpenAI API, streaming)
+  -> brain (Pico = LFM2 8B fully in RAM, OpenAI chat API, streaming; was Pi 3 / gpt-oss until 4 Dec)
   -> Kokoro voice, sentence by sentence, voice/accent/speed switchable by the brain.
 """
 import json, os, queue, random, re, subprocess, sys, tempfile, threading, time, urllib.request
@@ -11,7 +11,7 @@ from kokoro_onnx import Kokoro
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LV = os.path.expanduser("~/LocalVoice")
-BRAIN = os.environ.get("LIVE_BRAIN", "http://127.0.0.1:1237/v1/completions")
+BRAIN = os.environ.get("LIVE_BRAIN", "http://127.0.0.1:1237/v1/chat/completions")
 LOCALE = os.environ.get("LIVE_LOCALE", "en-GB")
 
 VOICES = {  # name the brain can ask for -> (kokoro voice, kokoro lang)
@@ -175,8 +175,7 @@ def harmony(msgs):
 
 def think(user_text, note, gen):
     history.append({"role": "user", "content": f"{note} {user_text}"})
-    req = {"model": "default_model", "prompt": harmony(history[-24:]), "stream": True, "temperature": 0.7,
-           "max_tokens": 300, "stop": ["<|end|>", "<|return|>", "<|start|>"]}
+    req = {"model": "default_model", "messages": [history[0]] + history[1:][-23:], "stream": True, "temperature": 0.7, "max_tokens": 300}
     try:
         r = urllib.request.urlopen(urllib.request.Request(BRAIN, json.dumps(req).encode(), {"Content-Type": "application/json"}), timeout=120)
     except Exception as e:
@@ -186,7 +185,7 @@ def think(user_text, note, gen):
         if gen != turn_gen[0]: r.close(); return            # he talked over us: drop the rest
         line = line.decode().strip()
         if not line.startswith("data:") or line.endswith("[DONE]"): continue
-        try: c = json.loads(line[5:])["choices"][0].get("text") or ""
+        try: c = (json.loads(line[5:])["choices"][0].get("delta") or {}).get("content") or ""
         except Exception: continue
         c = re.sub(r"<\|[a-z_]+\|>", "", c)
         if not c: continue

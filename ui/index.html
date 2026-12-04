@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rivet</title>
+<title>Qwernel</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="static/katex/katex.min.css"><script src="static/katex/katex.min.js"></script>
 <script src="static/qrcode.js"></script><script src="static/cm/codemirror.js"></script><script src="static/cm/runmode.js"></script>
@@ -399,7 +399,7 @@ body.isempty #msgs{justify-content:flex-start}body.isempty .hint{display:none}
 /* menus, dialogs, toasts */
 .menu{border-radius:20px;border:1px solid rgba(255,255,255,.95);background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
   box-shadow:0 2px 6px rgba(70,45,20,.06),0 24px 60px rgba(70,45,20,.18);padding:8px}
-.mi{border-radius:12px}.mi.on .sw{background:#141414}.mi .ck{color:var(--acc)}
+.menu{max-width:min(520px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain}.mi{border-radius:12px}.mi.on .sw{background:#141414}.mi .ck{color:var(--acc)}
 #selpop{border-radius:20px;background:rgba(255,255,255,.95);border-color:rgba(255,255,255,.95)}
 #promptDlg{background:rgba(40,30,25,.25);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}#promptDlg .box2{border-radius:24px}
 .toast{border-radius:999px;padding:9px 18px;background:#141414;color:#fff;box-shadow:0 10px 30px rgba(20,20,20,.25)}
@@ -408,7 +408,7 @@ body.isempty #msgs{justify-content:flex-start}body.isempty .hint{display:none}
 .qi .qa{color:#3a3a3a}
 /* ================= Night theme + motion (3 Dec 2026): Base44-style glows, bounces, ripples. Simple + fast: only transform/opacity,
    nothing loops except the glow on a reply that is being written (an opacity-only overlay, so the GPU barely notices). ================= */
-:root{--spring:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.2,.8,.2,1)}
+:root{--spring:cubic-bezier(.2,.8,.2,1);--out:cubic-bezier(.2,.8,.2,1)}
 html[data-theme=dark]{color-scheme:dark;--bg:#0e0f14;--panel:#17181f;--raise:#1d1e26;--ink:#f4f2ee;--ink2:#cbc6bf;--mute:#8f8a84;--faint:#6c6863;
   --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--hover:rgba(255,255,255,.06);--sel:rgba(255,255,255,.08);
   --acc:#ff6a2b;--acc-soft:rgba(255,106,43,.16);--code-bg:rgba(18,19,25,.92);--me:#f4f2ee;
@@ -443,36 +443,128 @@ html[data-theme=dark] .qi .b{background:#44454d}html[data-theme=dark] .qi .qa{co
 html[data-theme=dark] .ai .who img,html[data-theme=dark] .brand img{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 4px 14px rgba(255,90,31,.3)}
 
 /* bounces: every press squishes and springs back */
-:is(button,.mp,.pill,.sbtn,#starts button){transition:transform .28s var(--spring),background .15s,box-shadow .2s,color .15s}
-:is(button,.mp,.pill,.sbtn):active:not(:disabled){transform:scale(.94)}
+:is(button,.mp,.pill,.sbtn,#starts button){transition:transform .15s var(--spring),background .15s,box-shadow .2s,color .15s}
+:is(button,.mp,.pill,.sbtn):active:not(:disabled){transform:scale(.97)}
 .ci{transition:transform .28s var(--spring),background .15s}.ci:active{transform:scale(.98)}
-#send:not(:disabled):active{transform:scale(.88)}
 /* ripples (spawned by the pointerdown handler) */
 .rpl{overflow:hidden!important}.rpl-rel{position:relative}
-.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.22;transform:scale(0);pointer-events:none;animation:rip .5s var(--out) forwards}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.1;transform:scale(0);pointer-events:none;animation:rip .45s var(--out) forwards}
 @keyframes rip{to{transform:scale(1);opacity:0}}
 /* glows */
-#send:not(:disabled):hover{box-shadow:0 0 0 4px rgba(255,90,31,.14),0 8px 26px rgba(255,90,31,.45)}
-#newchat:hover,#starts button:hover,.mp:hover{box-shadow:0 6px 22px rgba(255,110,50,.22)}
-.mp.on{box-shadow:0 0 0 3px rgba(255,106,43,.16),0 8px 22px rgba(255,106,43,.3);animation:pop .38s var(--spring)}
-.brand img{transition:transform .4s var(--spring),box-shadow .3s}.brand:hover img{transform:rotate(-8deg) scale(1.08);box-shadow:0 6px 22px rgba(255,90,31,.5)}
+
+
 .m.ai{position:relative}
 .m.ai::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:0;will-change:opacity;
   box-shadow:0 0 0 1px rgba(255,122,60,.5),0 0 38px rgba(255,110,60,.3),0 0 90px rgba(228,80,143,.12);transition:opacity .5s}
-.m.ai.live::after{animation:glow 2.2s ease-in-out infinite}
+.m.ai.live::after{animation:none}
 @keyframes glow{0%,100%{opacity:.25}50%{opacity:1}}
 /* entrances: quick spring-in for new messages, the welcome screen, menus and toasts */
-@keyframes rise{from{opacity:0;transform:translateY(12px) scale(.97)}}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}}
 @keyframes pop{0%{transform:scale(.9)}100%{transform:scale(1)}}
-@keyframes drop{from{opacity:0;transform:translateY(-6px) scale(.96)}}
-.m.enter{animation:rise .34s var(--spring) both}.me.enter{transform-origin:100% 100%}.ai.enter{transform-origin:0 0}
-.qi{animation:rise .3s var(--spring) both}
-.empty>*{animation:rise .5s var(--spring) both}.empty>:nth-child(2){animation-delay:.05s}.empty>:nth-child(3){animation-delay:.1s}
-#starts button{animation:rise .45s var(--spring) both}#starts button:nth-child(2){animation-delay:.14s}#starts button:nth-child(3){animation-delay:.18s}#starts button:nth-child(4){animation-delay:.22s}#starts button:first-child{animation-delay:.1s}
-.empty h1 em{background-size:200% 100%;animation:sheen 1.2s var(--out) .25s both}
+@keyframes drop{from{opacity:0;transform:translateY(-3px)}}
+.m.enter{animation:rise .2s var(--spring) both}.me.enter{animation:none}.me.enter{transform-origin:100% 100%}.ai.enter{transform-origin:0 0}
+.qi{animation:rise .2s var(--spring) both}
+.empty>*{animation:rise .3s var(--spring) both}.empty>:nth-child(2){animation-delay:.05s}.empty>:nth-child(3){animation-delay:.1s}
+#starts button{animation:rise .3s var(--spring) both}
+
 @keyframes sheen{from{background-position:100% 0}to{background-position:0 0}}
 .menu,#selpop{animation:drop .18s var(--spring);transform-origin:top center}
-.toast{animation:rise .3s var(--spring)}
+.toast{animation:rise .2s var(--spring)}
+/* 4 Dec: streamed words fade in (quick, same pace as the reply) instead of appearing token by token */
+.fd{animation:fd .22s linear both}@keyframes fd{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.fd{animation:none}}
+.runout{margin:-4px 0 12px;padding:10px 12px;border-radius:0 0 10px 10px;background:rgba(0,0,0,.05);font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;max-height:260px;overflow:auto}html[data-theme=dark] .runout{background:rgba(255,255,255,.06)}
+/* 4 Dec: the model's own checklist, styled like Claude's task list */
+.plan{border:1px solid var(--line2,rgba(0,0,0,.1));border-radius:14px;padding:12px 18px;margin:2px 0 12px;font-size:14.5px;max-width:560px;background:rgba(127,127,127,.04)}
+.plan .pi{display:flex;gap:12px;align-items:flex-start;padding:5px 0;line-height:1.4;color:var(--mute,#8a8a8a)}
+.plan .pi i{flex:none;width:17px;height:17px;margin-top:1px;border-radius:50%;box-sizing:border-box;border:1.6px dashed currentColor;opacity:.75}
+.plan .pi.doing{color:var(--ink,inherit)}
+.plan .pi.doing i{border:0;opacity:1;background:conic-gradient(from 0deg,transparent 0 15%,currentColor 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.2px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.2px),#000 calc(100% - 2px));animation:spin .8s linear infinite}
+.plan .pi.done i{border:none;opacity:.9;background:currentColor url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M5 8.8l2.4 2.4 4.8-5' stroke='white' stroke-width='1.9' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/17px no-repeat}
+html[data-theme=dark] .plan .pi.done i{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M5 8.8l2.4 2.4 4.8-5' stroke='%231b1c20' stroke-width='1.9' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.plan .pi.skipped span{text-decoration:line-through}
+/* 4 Dec: artifacts (built pages) like Lovable: big live preview, card in the chat, next-step chips */
+body.rp.art #right{width:min(62vw,1100px)}
+.arthead{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.arthead .at{display:flex;align-items:center;gap:8px;min-width:0;flex:1}.arthead .at .badge,.arthead .at .d{flex:none}.arthead b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(127,127,127,.14);color:var(--mute)}
+.arthead .d{font-size:12px;color:var(--mute);white-space:nowrap}
+.artframe{flex:1;min-height:0;padding:10px}.artframe iframe{width:100%;height:100%;border:0;border-radius:14px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.04),0 8px 30px rgba(0,0,0,.12)}
+.artcard{display:block;width:min(100%,380px);margin:6px 0 12px;border:1px solid var(--line2,rgba(0,0,0,.1));border-radius:16px;overflow:hidden;cursor:pointer;background:rgba(127,127,127,.05);transition:border-color .15s,box-shadow .2s,transform .15s}
+.artcard:hover{border-color:rgba(255,91,26,.45);box-shadow:0 6px 22px rgba(0,0,0,.1)}.artcard:active{transform:scale(.99)}
+.artcard .ah{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:13px}.artcard .ah b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}.artcard .ah .badge,.artcard .ah .d,.artcard .ah svg{flex:none}
+.artcard .ah .d{margin-left:auto;font-size:11.5px;color:var(--mute);white-space:nowrap}
+.artcard .thumb{position:relative;height:190px;overflow:hidden;background:#111;border-top:1px solid var(--line)}
+.artcard .thumb iframe{position:absolute;left:0;top:0;width:1200px;height:760px;border:0;transform:scale(.3167);transform-origin:0 0;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.chips button{padding:7px 13px;border-radius:999px;border:1px solid var(--line2,rgba(0,0,0,.12));background:rgba(127,127,127,.06);font-size:13px;color:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.chips button:hover{background:rgba(255,91,26,.1);border-color:rgba(255,91,26,.4)}
+/* 4 Dec: narrow windows (mini chat): the model button shrinks, the send button never leaves the box */
+.bar{min-width:0}.bar>*{flex-shrink:0}#send,#mic,#liveBtn,#pauseBtn{flex:none}
+#modelBtn{flex:0 1 auto;min-width:84px;overflow:hidden}#cmpBtn.ico{padding-left:9px;padding-right:9px;gap:4px}.cbadge:empty{display:none}.cbadge{font-size:11px;font-weight:700;min-width:16px;height:16px;line-height:16px;text-align:center;border-radius:999px;background:#ff5b1a;color:#fff;padding:0 4px}#modelLbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:460px){.bar{gap:4px}#mic,#liveBtn{display:none}#modelBtn{min-width:70px}}
+/* 4 Dec: compare models: tabs to switch between each model's answer */
+.alts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.alts button{padding:5px 11px;border-radius:999px;border:1px solid var(--line2,rgba(0,0,0,.12));background:transparent;font-size:12.5px;color:var(--mute);cursor:pointer}
+.alts button.on{background:var(--ink,#111);color:var(--bg,#fff);border-color:transparent}
+html[data-theme=dark] .alts button.on{background:#f4f2ee;color:#111}
+.alts button .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff5b1a;margin-left:6px;vertical-align:1px;animation:pulse 1.2s infinite}
+#cmpBtn.hot{color:#ff5b1a;border-color:rgba(255,91,26,.45)}
+/* 4 Dec: writing-code card (the code itself goes to Code Studio, not the chat) */
+.codecard{width:min(100%,460px);margin:4px 0 10px;border-radius:14px;overflow:hidden;background:#15161b;border:1px solid rgba(255,255,255,.07);box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.codecard .cch{display:flex;align-items:center;gap:8px;padding:9px 12px;color:#e9e6df;font-size:12.5px;border-bottom:1px solid rgba(255,255,255,.06)}
+.codecard .cch b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.codecard .cch .d{color:#8d8a84;font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.codecard .cdot{flex:none;width:8px;height:8px;border-radius:50%;background:#ff5b1a;box-shadow:0 0 0 0 rgba(255,91,26,.6);animation:cpulse 1.6s ease-out infinite}
+@keyframes cpulse{0%{box-shadow:0 0 0 0 rgba(255,91,26,.55)}70%,100%{box-shadow:0 0 0 7px rgba(255,91,26,0)}}
+.codecard .cwatch{margin-left:auto;flex:none;font-size:11.5px;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#e9e6df;cursor:pointer}
+.codecard .cwatch:hover{border-color:rgba(255,91,26,.6);color:#ffb08a}
+.cclines{position:relative;padding:10px 14px 12px 38px;display:grid;gap:7px;
+  background:linear-gradient(90deg,rgba(255,255,255,.035) 0 26px,transparent 26px)}
+.cclines i{display:block;height:7px;border-radius:4px;margin-left:calc(var(--ind) * 16px);width:0;max-width:var(--w);
+  background:linear-gradient(90deg,#ff7a3d,#ff5b1a 40%,#c96bff);opacity:.85;
+  animation:cline 4s cubic-bezier(.45,.05,.25,1) infinite;animation-delay:calc(var(--d) * .38s)}
+.cclines i:nth-child(3n+2){background:linear-gradient(90deg,#7aa2ff,#5bc0ff)}.cclines i:nth-child(3n){background:linear-gradient(90deg,#9ec27a,#5fd1a5)}
+@keyframes cline{0%{width:0;opacity:0}6%{opacity:.9}22%,78%{width:var(--w);opacity:.9}92%,100%{width:var(--w);opacity:0}}
+.cclines::before{content:"";position:absolute;left:10px;top:10px;bottom:12px;width:12px;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.16) 0 2px,transparent 2px 14px);border-radius:2px;opacity:.6}
+.cclines .ccaret{position:absolute;right:16px;bottom:12px;width:2px;height:12px;background:#ffb08a;border-radius:1px;animation:caret .9s steps(1) infinite}
+@media (prefers-reduced-motion:reduce){.cclines i{animation:none;width:var(--w)}}
+/* 4 Dec: question card (ask_user) */
+#askbar{margin:0 0 10px;border-radius:18px;overflow:hidden;background:#1d1d20;color:#ecebe8;border:1px solid rgba(255,255,255,.08);box-shadow:0 12px 40px rgba(0,0,0,.25);animation:rise .2s var(--spring) both}
+.ask-h{display:flex;gap:14px;align-items:flex-start;padding:16px 18px 14px;background:#232327}
+.ask-q{flex:1;font-size:15px;line-height:1.45}
+.ask-nav{display:flex;align-items:center;gap:10px;color:#9c9a95;font-size:13px;white-space:nowrap;padding-top:2px}
+.ask-nav .an{width:26px;height:26px;border-radius:8px;border:0;background:transparent;color:#ecebe8;font-size:18px;cursor:pointer}.ask-nav .an:disabled{opacity:.3;cursor:default}
+.ask-ops{max-height:46vh;overflow:auto}
+.ask-op{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;border-top:1px solid rgba(255,255,255,.06);cursor:pointer;transition:background .12s}
+.ask-op:hover{background:rgba(255,255,255,.035)}.ask-op b{font-weight:500;font-size:14.5px}.ask-op .d{color:#9c9a95;font-size:13.5px;margin-top:4px;line-height:1.45}
+.ask-op i{flex:none;width:20px;height:20px;margin-top:1px;border:1.6px solid #6f6d68;transition:all .15s}
+.ask-op i.rd{border-radius:50%}.ask-op i.ck{border-radius:6px}
+.ask-op.on i.rd{border:6px solid #4f8df7;background:#fff}
+.ask-op.on i.ck{border-color:#4f8df7;background:#4f8df7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-6.5' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat}
+.ask-in{display:block;width:100%;margin-top:8px;padding:9px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#141416;color:#ecebe8;font:inherit;font-size:14px;outline:none}.ask-in:focus{border-color:#4f8df7}
+.ask-f{display:flex;justify-content:flex-end;gap:10px;padding:12px 16px;border-top:1px solid rgba(255,255,255,.06)}
+.ask-f .btn{border-radius:12px;padding:8px 16px;font-size:14px}.ask-f .btn:not(.pri){background:#333337;color:#ecebe8;border:0}
+.ask-f .btn.pri{background:#f4f2ee;color:#111;border:0}.ask-f .btn.pri:disabled{background:#2a2a2e;color:#77757a}
+.ask-f kbd{font:11px -apple-system;padding:2px 5px;border-radius:5px;border:1px solid rgba(0,0,0,.2);margin-left:6px;opacity:.75}
+/* 4 Dec: Settings window */
+.setwrap{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(10,10,20,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:rise .18s var(--spring) both}
+.setbox{width:min(720px,94vw);height:min(560px,88vh);display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--panel,#fff);color:var(--ink,#111);box-shadow:0 30px 80px rgba(0,0,0,.35);border:1px solid var(--line,rgba(0,0,0,.08))}
+html[data-theme=dark] .setbox{background:#17171c;color:#ecebe8;border-color:rgba(255,255,255,.08)}
+.seth{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}.seth img{width:38px;height:38px;border-radius:10px}.seth .d{font-size:12.5px;color:var(--mute,#888)}.seth .sp{flex:1}
+.setnav{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line,rgba(0,0,0,.08));overflow-x:auto}
+.setnav button{padding:6px 13px;border-radius:999px;border:0;background:transparent;color:var(--mute,#888);font-size:13px;cursor:pointer;white-space:nowrap}.setnav button.on{background:rgba(255,106,43,.14);color:#ff6a2b;font-weight:600}
+.setbody{flex:1;overflow:auto;padding:6px 20px 20px}
+.srow{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}.srow:last-child{border-bottom:0}
+.srow .tx{flex:1;min-width:0}.srow b{font-weight:550;font-size:14px}.srow .d{font-size:12.5px;color:var(--mute,#888);margin-top:3px;line-height:1.4}
+.tog{flex:none;width:42px;height:25px;border-radius:999px;background:rgba(127,127,127,.35);position:relative;cursor:pointer;border:0;transition:background .2s}.tog::after{content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s var(--spring)}
+.tog.on{background:#ff6a2b}.tog.on::after{transform:translateX(17px)}
+.ssel{flex:none;padding:7px 10px;border-radius:10px;border:1px solid var(--line2,rgba(0,0,0,.14));background:transparent;color:inherit;font:inherit;font-size:13px;max-width:240px}
+html[data-theme=dark] .ssel option{background:#17171c}
+.memta{width:100%;min-height:250px;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line2,rgba(0,0,0,.14));background:transparent;color:inherit;font:12.5px/1.55 ui-monospace,Menlo,monospace;resize:vertical}
+.sbtn2{padding:7px 14px;border-radius:10px;border:0;background:#ff6a2b;color:#fff;font-weight:600;cursor:pointer}
+.meter{height:8px;border-radius:999px;background:rgba(127,127,127,.2);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ff6a2b,#ff5496)}
 /* theme switch: the new theme spreads out from the toggle in a circle */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rip{display:none}}
@@ -567,7 +659,7 @@ body.gen #aurora i,body.gen #aurora b,body.gen .box::before{animation-play-state
 </defs></svg>
 
 <aside id="side">
-  <div class="brand drag"><img src="logo.svg" alt="">Rivet</div>
+  <div class="brand drag"><img src="logo.svg" alt="">Qwernel</div>
   <button class="sbtn" id="newchat"><svg class="i"><use href="#i-edit"/></svg>New chat<kbd>⌘N</kbd></button>
   <button class="sbtn" id="privBtn" title="Private chats: encrypted, open only with Touch ID"><svg class="i"><use href="#i-lock"/></svg><span id="privLbl">Private chats</span></button>
   <div class="searchwrap"><svg class="i"><use href="#i-search"/></svg><input id="search" placeholder="Search chats"></div>
@@ -584,7 +676,7 @@ body.gen #aurora i,body.gen #aurora b,body.gen .box::before{animation-play-state
       <option value="am_michael">Michael</option><option value="bf_isabella">Isabella (UK)</option></select>
     <span class="sp"></span><span id="loadedLbl" title="Model in memory"></span>
     <button class="ib" id="promptBtn" title="Edit the instructions the AI gets"><svg class="i"><use href="#i-tool"/></svg></button>
-    <button class="ib" id="phoneBtn" title="Use Rivet on your phone"><svg class="i"><use href="#i-phone"/></svg></button>
+    <button class="ib" id="phoneBtn" title="Use Qwernel on your phone"><svg class="i"><use href="#i-phone"/></svg></button>
   </div>
 </aside>
 <div id="scrim"></div>
@@ -601,43 +693,52 @@ body.gen #aurora i,body.gen #aurora b,body.gen .box::before{animation-play-state
     <div id="title" class="nodrag" title="Rename">New chat</div>
     <span class="sp"></span>
     <button class="pill nodrag" id="compactBtn" title="Compact: summarise older messages so you can keep chatting (or type /compact)"><svg class="i"><use href="#i-compress"/></svg><span id="meter"></span></button>
-    <button class="ib nodrag" id="wsBtn" title="Code workspace"><svg class="i"><use href="#i-code"/></svg></button>
+    <button class="ib nodrag" id="wsBtn" title="Code Studio"><svg class="i"><use href="#i-code"/></svg></button>
     <button class="ib nodrag" id="scBtn" title="Side chat"><svg class="i"><use href="#i-rside"/></svg></button>
-    <button class="ib nodrag" id="themeBtn" title="Dark mode"><svg class="i"><use href="#i-moon"/></svg></button>
+    <button class="ib nodrag" id="setBtn" title="Settings"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="ib nodrag" id="themeBtn" title="Dark mode"><svg class="i"><use href="#i-moon"/></svg></button>
   </div>
   <div id="log"><div class="col" id="msgs"></div></div>
   <div class="foot">
     <div class="dock">
-      <div id="apbar" style="display:none"></div>
+      <div id="apbar" style="display:none"></div><div id="askbar" style="display:none"></div>
       <div id="mdock"></div>
       <div class="box" id="box">
         <div id="quoteBox"></div>
         <div id="thumbs"></div>
-        <textarea id="in" rows="1" placeholder="Message Rivet"></textarea>
+        <textarea id="in" rows="1" placeholder="Message Qwernel"></textarea>
         <div class="bar">
           <button class="pill" id="attachBtn" title="Add image"><svg class="i"><use href="#i-plus"/></svg></button>
           <input type="file" id="file" accept="image/*" multiple hidden>
           <button class="pill" id="modelBtn"><svg class="i"><use href="#i-cpu"/></svg><span id="modelLbl">Auto</span><svg class="i" style="width:12px"><use href="#i-down"/></svg></button>
-          <button class="pill" id="thinkBtn"><svg class="i"><use href="#i-bulb"/></svg><span id="thinkLbl">Thinking off</span></button>
+          <button class="pill ico" id="cmpBtn" title="Compare answers from other models"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="7" height="15" rx="2"/><rect x="13.5" y="4.5" width="7" height="15" rx="2"/></svg><span id="cmpLbl" class="cbadge"></span></button><button class="pill" id="thinkBtn"><svg class="i"><use href="#i-bulb"/></svg><span id="thinkLbl">Thinking off</span></button>
           <button class="pill" id="permBtn" title="Permission mode"><svg class="i"><use href="#i-check"/></svg><span id="permLbl">Auto</span></button>
           <button class="pill" id="toolsBtn"><svg class="i"><use href="#i-tool"/></svg><span>Tools</span><span class="count" id="toolCount"></span></button>
           <span class="sp"></span>
-          <button class="ib" id="liveBtn" title="Live voice: talk to Rivet hands-free (fully local)"><svg class="i"><use href="#i-wave"/></svg></button><button class="ib" id="mic" title="Hold to talk (or hold Option)"><svg class="i"><use href="#i-mic"/></svg></button>
+          <button class="ib" id="liveBtn" title="Live voice: talk to Qwernel hands-free (fully local)"><svg class="i"><use href="#i-wave"/></svg></button><button class="ib" id="mic" title="Hold to talk (or hold Option)"><svg class="i"><use href="#i-mic"/></svg></button>
           <button class="ib" id="pauseBtn" title="Pause (freeze the model)" style="display:none"><svg class="i"><use href="#i-pause"/></svg></button><button id="send" title="Send" disabled><svg class="i"><use href="#i-up"/></svg></button>
         </div>
       </div>
       <div id="starts"></div>
-      <div class="hint">Runs entirely on this Mac. Rivet can be wrong, so check what matters.</div>
+      <div class="hint">Runs entirely on this Mac. Qwernel can be wrong, so check what matters.</div>
     </div>
   </div>
 </main>
 
 <aside id="right">
   <div class="rtabs drag">
-    <button class="rtab nodrag" data-t="ws">Workspace</button><button class="rtab nodrag" data-t="sc">Side chat</button><button class="rtab nodrag" data-t="ag">Agents <span id="agCount"></span></button>
+    <button class="rtab nodrag" data-t="art">Preview</button><button class="rtab nodrag" data-t="ws">Code Studio</button><button class="rtab nodrag" data-t="sc">Side chat</button><button class="rtab nodrag" data-t="ag">Agents <span id="agCount"></span></button>
     <span class="sp"></span><button class="ib nodrag" id="rclose" title="Close"><svg class="i"><use href="#i-x"/></svg></button>
   </div>
-  <div class="rpane" id="pane-ws"><iframe id="wsframe" title="Code workspace"></iframe></div>
+  <div class="rpane" id="pane-art">
+    <div class="arthead"><div class="at"><b id="artTitle">Preview</b><span class="badge">Artifact</span><span class="d" id="artMeta"></span></div>
+      <span class="sp"></span>
+      <button class="ib" id="artReload" title="Reload"><svg class="i"><use href="#i-retry"/></svg></button>
+      <button class="ib" id="artCode" title="Show the code"><svg class="i"><use href="#i-code"/></svg></button>
+      <button class="ib" id="artOpen" title="Open in your browser"><svg class="i"><use href="#i-send-now"/></svg></button>
+      <a class="ib" id="artDl" title="Download" download><svg class="i"><use href="#i-copy"/></svg></a></div>
+    <div class="artframe"><iframe id="artframe" title="Live preview" sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-modals"></iframe></div>
+  </div>
+  <div class="rpane" id="pane-ws"><iframe id="wsframe" title="Code Studio"></iframe></div>
   <div class="rpane" id="pane-ag">
     <div id="aglist"></div>
     <div id="agdetail" style="display:none">
@@ -652,7 +753,11 @@ body.gen #aurora i,body.gen #aurora b,body.gen .box::before{animation-play-state
   </div>
 </aside>
 
-<div class="menu" id="ctxMenu" style="width:320px"></div><div class="menu" id="permMenu" style="width:300px"></div><div class="menu" id="phoneMenu" style="width:300px"></div><div class="menu" id="modelMenu"></div><div class="menu" id="thinkMenu"></div><div class="menu" id="toolsMenu"></div>
+<div id="settings" class="setwrap" style="display:none"><div class="setbox">
+  <div class="seth"><img src="logo.svg" alt=""><div><b>Qwernel settings</b><div class="d">Everything in one place. Changes save straight away.</div></div><span class="sp"></span><button class="ib" id="setClose" title="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="setnav"><button data-s="general" class="on">General</button><button data-s="models">Models</button><button data-s="memory">Memory</button><button data-s="perf">Performance</button><button data-s="about">About</button></div>
+  <div class="setbody" id="setBody"></div></div></div>
+<div class="menu" id="ctxMenu" style="width:320px"></div><div class="menu" id="codeMenu" style="width:250px"></div><div class="menu" id="permMenu" style="width:300px"></div><div class="menu" id="phoneMenu" style="width:300px"></div><div class="menu" id="modelMenu"></div><div class="menu" id="thinkMenu"></div><div class="menu" id="toolsMenu"></div>
 <div id="selpop">
   <div class="sp-q" id="spQuote"></div>
   <div class="sp-row"><input id="spIn" placeholder="Reply" autocomplete="off">
@@ -702,7 +807,7 @@ const ONPHONE=!['127.0.0.1','localhost'].includes(location.hostname);
 let S={models:[],groups:{},workspace:''};
 let chat=blank(), busy=false, pending=[], quote=null, curStream=null;
 if(!store.get('pi4default',false)){store.set('model','aran/raspberry-pi-4');store.set('pi4default',true)}  // one-time switch to Pi 4
-let opts={perm:store.get('perm','auto'),lowram:store.get('lowram',false),smart:store.get('smart',false),fast:store.get('fast',false),speed:false,model:store.get('model','aran/raspberry-pi-4'),think:store.get('think','off'),tools:store.get('tools',['web','files','code','toolbox'])};
+let opts={compare:store.get('compare',[]),perm:store.get('perm','auto'),lowram:store.get('lowram',false),smart:store.get('smart',false),fast:store.get('fast',false),speed:false,model:store.get('model','aran/raspberry-pi-4'),think:store.get('think','off'),tools:store.get('tools',['web','files','code','toolbox'])};
 function blank(){return{id:null,title:'',messages:[],side:[],queue:[]}}
 
 /* ================= markdown ================= */
@@ -754,6 +859,22 @@ function md(src){let h='';src=src.replace(/([^\n`])```([\w+-]*)\n/g,'$1\n```$2\n
   parts.forEach((p,i)=>{if(i%2){const nl=p.indexOf('\n');const lang=(nl<0?p:p.slice(0,nl)).trim();let code=nl<0?'':p.slice(nl+1);code=code.replace(/\n$/,'');
       h+=`<div class="codeblk"><div class="ch"><span>${esc(lang||'code')}</span><span class="sp"></span><button data-copy>${ic('copy')}Copy</button></div><pre>${highlight(code,lang)}</pre></div>`}
     else h+=prose(p)});return h}
+// 4 Dec: right-click a code block -> Move to code workspace / Run
+document.addEventListener('click',e=>{const c=e.target.closest('.artcard');if(c){const m=[...(chat.messages||[])].reverse().map(x=>(x.arts||[]).find(a=>a.path===c.dataset.art)).find(Boolean);showArt(m||{path:c.dataset.art,title:c.dataset.art},false);return}
+  const n=e.target.closest('[data-next]');if(n){if(busy){toast('Wait for the reply to finish');return}run(n.dataset.next,[],null)}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-studio]'))openRight('ws')});
+document.addEventListener('contextmenu',e=>{const blk=e.target.closest('.codeblk');if(!blk)return;e.preventDefault();
+  const code=blk.querySelector('pre').innerText,lang=(blk.querySelector('.ch span')||{}).textContent||'';
+  const a=document.createElement('div');Object.assign(a.style,{position:'fixed',left:e.clientX+'px',top:e.clientY+'px',width:'1px',height:'1px'});document.body.appendChild(a);
+  openMenu('#codeMenu',a,`<div class="mi" data-ws><svg class="i"><use href="#i-code"/></svg><div class="tx">Move to code workspace<div class="d">Save it in ~/Code and open it in the workspace</div></div></div><div class="mi" data-run><svg class="i"><use href="#i-send-now"/></svg><div class="tx">Run<div class="d">Python, JavaScript, shell or HTML</div></div></div><div class="mi" data-cp><svg class="i"><use href="#i-copy"/></svg><div class="tx">Copy</div></div>`,m=>{
+    const done=()=>m.classList.remove('open');
+    m.querySelector('[data-cp]').onclick=()=>{copy(code);done();toast('Copied')};
+    m.querySelector('[data-ws]').onclick=async()=>{done();const r=await post('/code/save',{code,lang}).then(x=>x.json()).catch(err=>({error:String(err)}));
+      if(r.error){toast('Could not save: '+r.error);return}openRight('ws');toast('Saved as '+r.path+' in the workspace')};
+    m.querySelector('[data-run]').onclick=async()=>{done();let o=blk.nextElementSibling;if(!o||!o.classList.contains('runout')){o=document.createElement('div');o.className='runout';blk.after(o)}
+      o.textContent='Running…';openRight('ws');const r=await post('/code/run',{code,lang}).then(x=>x.json()).catch(err=>({error:String(err)}));
+      o.textContent=r.error?('Could not run: '+r.error):((r.output||'').trim()||'(no output)')}});
+  a.remove()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b){copy(b.closest('.codeblk').querySelector('pre').innerText);b.innerHTML=ic('check')+'Copied';setTimeout(()=>b.innerHTML=ic('copy')+'Copy',1400)}});
 function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()});toast('Copied')}
 
@@ -791,19 +912,44 @@ function describe0(t){const a=t.args||{},n=t.name||'',f=s=>String(s||'').split('
   const q=s=>{s=s??firstStr();return s==null||s===''?'…':'“'+String(s).slice(0,70)+'”'};   // never print "undefined" (other key names, or args still being written)
   const D={web_search:()=>(a.query||a.q||a.search||a.search_query||a.keywords||firstStr())?'Searched the web for '+q(a.query||a.q||a.search||a.search_query||a.keywords):'Searched the web',read_webpage:()=>'Read '+(a.url||'a page').replace(/^https?:\/\//,'').slice(0,60),wikipedia:()=>'Looked up '+q(a.topic||a.query),weather:()=>'Checked the weather'+(a.place?' in '+a.place:''),
     calculator:()=>'Calculated '+String(a.expression||'').slice(0,50),show_code:()=>'Wrote '+f(a.path),append_code:()=>'Added to '+f(a.path),edit_code:()=>'Edited '+(f(a.path)||'the file'),edit_lines:()=>'Changed lines '+a.start+(a.end&&a.end!=a.start?'–'+a.end:'')+(a.path?' of '+f(a.path):''),
-    read_code:()=>'Read '+(f(a.path)||'the file'),run_code:()=>'Ran '+(f(a.path)||'the code'),open_file:()=>'Opened '+f(a.path),read_file:()=>'Read '+f(a.path),list_dir:()=>'Listed '+(a.path||'a folder'),
+    read_code:()=>'Read '+(f(a.path)||'the file'),run_code:()=>'Ran '+(f(a.path)||'the code'),browser_open:()=>'Opened '+String(a.url||'a page').replace(/^https?:\/\//,'').slice(0,50)+(a.browser?' in '+a.browser:''),browser_read:()=>'Read the page'+(a.browser?' in '+a.browser:''),browser_click:()=>'Clicked '+(a.text?q(a.text):'#'+(a.n||a.number||'')),browser_type:()=>'Typed '+q(a.text)+(a.submit?' and sent it':''),browser_tabs:()=>a.switch_to?'Switched to '+q(a.switch_to):'Listed your tabs',browser_js:()=>'Ran a script in the page',remember:()=>'Remembered: '+q(a.note),forget:()=>'Forgot notes about '+q(a.text),ask_user:()=>'Asked you '+((a.questions||[]).length||'')+' question'+((a.questions||[]).length===1?'':'s'),run_command:()=>'Ran `'+String(a.command||'a command').slice(0,60)+'`',open_file:()=>'Opened '+f(a.path),read_file:()=>'Read '+f(a.path),list_dir:()=>'Listed '+(a.path||'a folder'),
     read_screen:()=>'Read the screen',find_on_screen:()=>'Looked for '+q(a.text)+' on screen',click_text:()=>'Clicked '+q(a.text),click:()=>'Clicked at '+a.x+','+a.y,move_mouse:()=>'Moved the mouse'+(a.where?' to the '+a.where:''),
     drag:()=>'Dragged the mouse',scroll_wheel:()=>'Scrolled',scroll:()=>'Scrolled '+(a.direction||''),hotkey:()=>'Pressed '+a.keys,press_key:()=>'Pressed '+(a.modifiers&&a.modifiers.length?a.modifiers.join('+')+'+':'')+a.key,
     type_text:()=>'Typed '+q(a.text),paste_text:()=>'Pasted '+String(a.text||'').length+' characters',open_app:()=>'Opened '+a.name,quit_app:()=>'Quit '+a.name,open_url:()=>'Opened '+String(a.url||'').replace(/^https?:\/\//,'').slice(0,50),
     screenshot:()=>'Took a screenshot',list_windows:()=>'Listed open windows',focus_window:()=>'Switched to '+a.app,arrange_window:()=>'Arranged '+a.app,window_action:()=>(a.action||'')+' '+a.app,click_menu:()=>a.app+': '+a.path,
     list_menus:()=>'Read '+a.app+'’s menus',ui_elements:()=>'Read '+(a.app||'the app')+'’s controls',spotlight:()=>'Searched the Mac for '+q(a.query),open_path:()=>'Opened '+f(a.path),volume:()=>a.level!=null&&a.level!==''?'Set volume to '+a.level+'%':'Checked the volume',
     media:()=>'Music: '+a.action,notify:()=>'Showed a notification',clipboard_get:()=>'Read the clipboard',clipboard_set:()=>'Copied to the clipboard',system_info:()=>'Checked the system',dark_mode:()=>'Changed dark mode',wait:()=>'Waited '+(a.seconds||1)+'s',
-    run_agent:()=>'Agent: '+(a.name||String(a.task||'').slice(0,50)),start_agents:()=>'Started '+((a.agents||[]).length||'')+' agents',ask_model:()=>'Asked another model',schedule_task:()=>'Scheduled a task'};
+    page_open:()=>'Opened '+String(a.url||'a page').replace(/^https?:\/\//,'').slice(0,60),page_click:()=>'Clicked '+q(a.target),page_type:()=>'Typed into '+q(a.target),page_js:()=>'Ran JavaScript on the page',page_html:()=>'Read the page HTML'+(a.selector?' ('+String(a.selector).slice(0,40)+')':''),page_console:()=>'Read the page console',page_network:()=>'Read the page network log',page_cookies:()=>'Read the page cookies',page_screenshot:()=>'Took a page screenshot',http_get:()=>'Fetched '+String(a.url||'').replace(/^https?:\/\//,'').slice(0,60),run_agent:()=>'Agent: '+(a.name||String(a.task||'').slice(0,50)),start_agents:()=>'Started '+((a.agents||[]).length||'')+' agents',ask_model:()=>'Asked another model',schedule_task:()=>'Scheduled a task'};
   try{if(D[n])return D[n]()}catch(e){}
   const lab=TOOLNAMES[n]||n.replace(/_/g,' ');const s=argSummary(a);return lab+(s?': '+s:'')}
 setInterval(()=>{document.querySelectorAll('.livet[data-t0]').forEach(x=>{x.textContent=dur((Date.now()-+x.dataset.t0)/1000)})},250);
 setInterval(()=>{document.querySelectorAll('.tsec[data-t0]').forEach(x=>{x.textContent='Running · '+dur((Date.now()-+x.dataset.t0)/1000)})},1000);
 function selIn(d){const s=getSelection();return s&&!s.isCollapsed&&s.rangeCount&&d.contains(s.anchorNode)}
+// 4 Dec (the owner: "i want this in rivet"): the question card. One question at a time, ‹ 1 of 3 ›, options with descriptions,
+// radio or checkboxes, an Other box to type your own, Skip / Next / Submit (Cmd+Enter).
+let ASK=null;
+function askCard(a,doneId){const b=$('#askbar');if(!b)return;
+  if(doneId){if(ASK&&ASK.id===doneId){ASK=null;b.style.display='none';b.innerHTML=''}return}
+  if(!a){return}
+  if(!ASK||ASK.id!==a.id)ASK={id:a.id,qs:a.questions,i:0,ans:a.questions.map(()=>({pick:[],other:'',on:false}))};
+  drawAsk()}
+function askVal(k){const q=ASK.qs[k],A=ASK.ans[k];const v=A.pick.map(i=>q.options[i].label);if(A.on&&A.other.trim())v.push(A.other.trim());return v.join(', ')}
+function drawAsk(){const b=$('#askbar'),k=ASK.i,q=ASK.qs[k],A=ASK.ans[k],n=ASK.qs.length,last=k===n-1;b.style.display='block';
+  b.innerHTML=`<div class="ask-h"><div class="ask-q">${esc(q.question)}</div>${n>1?`<div class="ask-nav"><button class="an" data-nav="-1"${k?'':' disabled'}>‹</button><span>${k+1} of ${n}</span><button class="an" data-nav="1"${last?' disabled':''}>›</button></div>`:''}</div>
+  <div class="ask-ops">${q.options.map((o,i)=>`<label class="ask-op${A.pick.includes(i)?' on':''}" data-op="${i}"><i class="${q.multi?'ck':'rd'}"></i><div><b>${esc(o.label)}</b>${o.description?`<div class="d">${esc(o.description)}</div>`:''}</div></label>`).join('')}
+    <label class="ask-op${A.on?' on':''}" data-op="other"><i class="${q.multi?'ck':'rd'}"></i><div style="flex:1"><b>Other</b>${A.on?`<input class="ask-in" placeholder="Type your answer" value="${esc(A.other)}">`:''}</div></label></div>
+  <div class="ask-f"><button class="btn" data-skip>Skip</button><button class="btn pri" data-next${askVal(k)||!q.options.length?'':' disabled'}>${last?'Submit':'Next'} <kbd>⌘↵</kbd></button></div>`;
+  b.querySelectorAll('[data-op]').forEach(el=>el.onclick=ev=>{if(ev.target.tagName==='INPUT')return;const o=el.dataset.op;
+    if(o==='other'){A.on=q.multi?!A.on:true;if(!q.multi)A.pick=[]}else{const i=+o;if(q.multi)A.pick=A.pick.includes(i)?A.pick.filter(x=>x!==i):A.pick.concat(i);else{A.pick=[i];A.on=false}}
+    drawAsk();const inp=b.querySelector('.ask-in');if(inp&&o==='other'){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}});
+  const inp=b.querySelector('.ask-in');if(inp)inp.oninput=()=>{A.other=inp.value;b.querySelector('[data-next]').disabled=!askVal(k)};
+  b.querySelectorAll('[data-nav]').forEach(x=>x.onclick=()=>{ASK.i=Math.max(0,Math.min(n-1,k+(+x.dataset.nav)));drawAsk()});
+  b.querySelector('[data-skip]').onclick=()=>{if(last)askSend();else{ASK.i++;drawAsk()}};
+  b.querySelector('[data-next]').onclick=()=>{if(last)askSend();else{ASK.i++;drawAsk()}};
+  b.scrollIntoView({block:'nearest'})}
+function askSend(){if(!ASK)return;const ans=ASK.qs.map((q,k)=>askVal(k));const id=ASK.id;
+  post('/answer',{id,answers:ans.some(Boolean)?ans:null});ASK=null;$('#askbar').style.display='none';$('#askbar').innerHTML=''}
+addEventListener('keydown',e=>{if(ASK&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();const nb=$('#askbar [data-next]');if(nb&&!nb.disabled)nb.click()}},true);
 function apBar(e,t,doneId){const b=$('#apbar');if(!b)return;
   if(doneId){if(b.dataset.id===doneId){b.style.display='none';b.innerHTML='';b.dataset.id=''}return}
   b.dataset.id=e.approve;b.style.display='flex';
@@ -811,11 +957,37 @@ function apBar(e,t,doneId){const b=$('#apbar');if(!b)return;
   b.querySelectorAll('button').forEach(x=>x.onclick=()=>{post('/approve',{id:e.approve,allow:x.dataset.v!=='0',always:x.dataset.v==='2'});
     if(t){t.approve=null}b.style.display='none';b.innerHTML='';b.dataset.id=''});
   b.scrollIntoView({block:'nearest'})}
+function fadeNew(d,m){const segs=d.querySelectorAll('.flow .md.seg'),el=segs[segs.length-1],F=d._fd||(d._fd={n:-1,len:0,ch:[]});
+  if(!m.streaming||!el){F.n=-1;F.len=0;F.ch=[];return}
+  const now=performance.now(),L=el.textContent.length;
+  if(F.n!==segs.length){F.n=segs.length;F.len=0;F.ch=[]}
+  if(L<F.len){F.len=L;F.ch=[]}
+  if(L>F.len){F.ch.push({s:F.len,e:L,t:now});F.len=L}
+  F.ch=F.ch.filter(c=>now-c.t<220);if(!F.ch.length)return;
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);let pos=0;
+  for(const tn of nodes){const a=pos,b=pos+tn.length;pos=b;const hits=F.ch.filter(c=>c.e>a&&c.s<b);if(!hits.length)continue;
+    const fr=document.createDocumentFragment(),tx=tn.data;let cur=a;
+    for(const c of hits){const s=Math.max(c.s,a),e=Math.min(c.e,b);if(s>cur)fr.append(tx.slice(cur-a,s-a));
+      const sp=document.createElement('span');sp.className='fd';sp.style.animationDelay=-(now-c.t)+'ms';sp.textContent=tx.slice(s-a,e-a);fr.append(sp);cur=e}
+    if(cur<b)fr.append(tx.slice(cur-a));tn.replaceWith(fr)}}
+const NEXT_RE=/\n*[ \t]*\**NEXT\**:[^\n]*\s*$/i;
+function noNext(t){return String(t||'').replace(NEXT_RE,'')}
+function nextOf(m){const ps=partsOf(m).filter(p=>p.k==='text');const t=(ps.length?ps[ps.length-1].text:m.content||'')||'';const r=t.match(/\n*[ \t]*\**NEXT\**:([^\n]*)\s*$/i);
+  return r?r[1].split('|').map(x=>x.replace(/[*`"]/g,'').trim()).filter(x=>x&&x.length<60&&!/^idea (one|two|three|1|2|3)$/i.test(x)).slice(0,4):[]}
+function artURL(p){return (S.workspace||'http://127.0.0.1:4461/')+'files/'+String(p).split('/').map(encodeURIComponent).join('/')}
+let ART=null;
+function showArt(a,auto){ART=a;$('#artTitle').textContent=a.title||a.path;$('#artMeta').textContent=`Version ${a.version||1}`+(a.t?' · '+new Date(a.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'');
+  const u=artURL(a.path)+'?v='+(a.version||1)+'-'+(a.t||0);if($('#artframe').dataset.u!==u){$('#artframe').dataset.u=u;$('#artframe').src=u}
+  $('#artDl').href=artURL(a.path);$('#artDl').setAttribute('download',String(a.path).split('/').pop());
+  if(typeof ONPHONE!=='undefined'&&ONPHONE&&auto)return;openRight('art')}
 function fillAI(d,m,o={}){
   d.classList.toggle('live',!!m.streaming);
   document.body.classList.toggle('gen',!!m.streaming||(typeof RUNS!=='undefined'&&Object.keys(RUNS).length>0));
   if(m.streaming&&selIn(d)){d._pending=[m,o];return}d._pending=null;
-  const parts=partsOf(m);let h='';
+  const parts=partsOf(m).filter(p=>!(p.k==='tool'&&p.name==='plan'));let h='';
+  if(m.alts&&m.alts.length>1)h+=`<div class="alts">${m.alts.map((a,i)=>`<button data-alt="${i}" class="${i===(m.sel||0)?'on':''}">${esc(a.label||'Model')}${a.streaming?'<span class="dot"></span>':''}</button>`).join('')}</div>`;   // 4 Dec: the plan shows as a checklist card, not as a tool step
+  if(m.plan&&m.plan.length){const dn=m.plan.filter(x=>x.status==='done'||x.status==='skipped').length;
+    h+=`<div class="plan" title="${dn}/${m.plan.length} done">${m.plan.map(x=>`<div class="pi ${esc(x.status)}"><i></i><span>${esc(x.text)}</span></div>`).join('')}</div>`}
   // keep any step the user has opened, open, while the reply keeps streaming
   const opened=new Set([...d.querySelectorAll('.flow > details')].map((x,i)=>x.open?i:-1).filter(i=>i>=0));
   // remember how far each step's box was scrolled, and whether it was pinned to the bottom
@@ -827,15 +999,23 @@ function fillAI(d,m,o={}){
         if(run.length>1){const live=run.filter(r=>r.result==null).length;
           h+=`<details class="step grp"${live?' open':''}><summary>${live?ANIM(kindOf((run.find(r=>r.result==null)||{}).name)):'<span class="ok-dot"></span>'}<b>Used ${run.length} tools${live?` · ${live} running`:''}</b>${CHEV}</summary><div class="grpbody">${run.map(stepTool).join('')}</div></details>`}
         else h+=stepTool(p)}}
-    else if(p.k==='text'&&p.text.trim())h+=`<div class="md seg">${md(p.text)}</div>`});
-  if(m.cur&&m.cur.trim())h+=`<div class="md seg">${md(m.cur)}</div>`;
-  if(m.status)h+=`<div class="status">${ANIM(kindOf('',m.status))}${esc(m.status)}${m.statusT0?` <span class="livet" data-t0="${m.statusT0}">${dur((Date.now()-m.statusT0)/1000)}</span>`:''}</div>`;
+    else if(p.k==='text'&&noNext(p.text).trim())h+=`<div class="md seg">${md(noNext(p.text))}</div>`});
+  if(m.cur&&noNext(m.cur).trim())h+=`<div class="md seg">${md(noNext(m.cur))}</div>`;
+  (m.arts||[]).forEach(a=>{h+=`<div class="artcard" data-art="${esc(a.path)}"><div class="ah"><svg class="i"><use href="#i-code"/></svg><b>${esc(a.title)}</b><span class="badge">Artifact</span><span class="d">Version ${a.version||1}${a.t?' · '+new Date(a.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</span></div><div class="thumb"><iframe loading="lazy" tabindex="-1" src="${esc(artURL(a.path))}"></iframe></div></div>`});
+  if(!m.streaming){const nx=nextOf(m);if(nx.length)h+=`<div class="chips">${nx.map(x=>`<button data-next="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}
+  if(m.status&&/^Writing code/.test(m.status)){const L=m.codeLive||{},n=L.lines||0;
+    h+=`<div class="codecard"><div class="cch"><span class="cdot"></span><b>${L.path?'Writing '+esc(L.path):'Writing code'}</b><span class="d">${n?n.toLocaleString()+' line'+(n===1?'':'s'):''}${L.chars?' · '+(L.chars/1000).toFixed(1)+'k chars':''}${m.statusT0?` · <span class="livet" data-t0="${m.statusT0}">${dur((Date.now()-m.statusT0)/1000)}</span>`:''}</span><button class="cwatch" data-studio>Watch in Code Studio</button></div>`+
+      `<div class="cclines">${[[0,58],[1,72],[2,44],[2,66],[1,30],[0,50],[1,62],[2,38]].map(([ind,w],i)=>`<i style="--ind:${ind};--w:${w}%;--d:${i}"></i>`).join('')}<span class="ccaret"></span></div></div>`}
+  else if(m.status)h+=`<div class="status">${ANIM(kindOf('',m.status))}${esc(m.status)}${m.statusT0?` <span class="livet" data-t0="${m.statusT0}">${dur((Date.now()-m.statusT0)/1000)}</span>`:''}</div>`;
   if(m.error)h+=`<div class="err">${esc(m.error)}</div>`;
   if(m.partial&&!m.streaming&&!m.error)h+=`<div class="status" style="font-size:12px">This reply was interrupted. What it did so far is saved: press Continue to carry on, or Retry to start again.</div>`;
   if(m.streaming&&!m.status&&!parts.filter(p=>!(m.hideThink&&p.k==='think')).length&&!(m.cur||'').trim())h+=`<div class="working">${WAVE(true)}<span>Working</span></div>`;
   const _old=[...d.querySelectorAll('.flow .anim')].pop(),_ok=_old&&_old.dataset.k,_or=_old&&_old.getBoundingClientRect();
-  d.innerHTML=`<div class="who"><img src="logo.svg" alt=""><b>${esc(m.label||'Rivet')}</b></div><div class="flow">${h}</div>`+
+  d.innerHTML=`<div class="who"><img src="logo.svg" alt=""><b>${esc(m.label||'Qwernel')}</b></div><div class="flow">${h}</div>`+
     (m.streaming||o.noacts?'':`<div class="acts"><button data-a="copy">${ic('copy')}Copy</button><button data-a="speak">${ic('speak')}Read</button>${o.side?'':`${m.partial?`<button data-a="cont">${ic('send-now')}Continue</button>`:''}<button data-a="retry">${ic('retry')}Retry</button>`}${m.seconds?`<span class="meta">${dur(m.seconds)}</span>`:''}</div>`);
+  fadeNew(d,m);
+  d.querySelectorAll('.cclines i,.cclines .ccaret,.codecard .cdot').forEach(el=>el.getAnimations().forEach(an=>{an.currentTime=document.timeline.currentTime}));
+  d.querySelectorAll('.plan .pi.doing i').forEach(el=>el.getAnimations().forEach(an=>{an.currentTime=document.timeline.currentTime}));   // 4 Dec: redraws restarted the spinner every word, so it looked frozen
   const _news=[...d.querySelectorAll('.anim')];
   // redraws must not restart the animations: put every looping animation on one shared clock, so a fresh SVG continues seamlessly
   const _now=document.timeline.currentTime;_news.forEach(n=>n.getAnimations({subtree:true}).forEach(a=>{if(!/^morph/.test(a.animationName||''))a.currentTime=_now}));
@@ -937,14 +1117,34 @@ function send(text,imgs,q){
   if(text==='/compact'&&!imgs.length){if(busy){toast('Wait for the reply to finish (or press Stop), then Compact');return}compact(false);return}
   if(busy){chat.queue.push({text,imgs,quote:q});drawQueue();return}
   run(text,imgs,q)}
-async function run(text,imgs,q){const owner=chat;glowPulse();
+// 4 Dec: compare models. One model fits in memory at a time, so they answer one after another into tabs on the same reply.
+const ALTKEYS=['parts','content','label','arts','seconds','plan','error','model'];
+function altOf(m){const a={};ALTKEYS.forEach(k=>{if(m[k]!==undefined)a[k]=m[k]});return a}
+function showAlt(owner,m,i){const a=m.alts[i];if(!a)return;m.sel=i;ALTKEYS.forEach(k=>{m[k]=a[k]});m.cur=a.cur||'';m.status=a.status||'';m.streaming=!!a.streaming;
+  const e=elOf(owner,m);if(e)fillAI(e,m)}
+async function compareRun(owner,m){
+  const at=owner.messages.indexOf(m);const hist=owner.messages.slice(0,at).filter(x=>!(x.role==='assistant'&&x.hidden&&!x.tool_calls));
+  const lastU=hist.map(x=>x.role).lastIndexOf('user');const base=wire(hist.slice(0,lastU+1));
+  m.alts=[Object.assign(altOf(m),{model:opts.model})];m.sel=0;busy=true;updateSend();
+  for(const mid of (opts.compare||[]).filter(x=>x!==opts.model).slice(0,3)){
+    const a={role:'assistant',content:'',parts:[],cur:'',streaming:true,model:mid,label:(S.models.find(x=>x.id===mid)||{label:mid}).label};
+    m.alts.push(a);const i=m.alts.length-1;showAlt(owner,m,i);
+    const r=await stream({messages:base,summary:owner.summary||'',perm:opts.perm,think:opts.think,tools:opts.tools,model:mid,chat_id:'zzcmp'+hex()},a,()=>{if(m.sel===i)showAlt(owner,m,i);else{const e=elOf(owner,m);if(e)fillAI(e,m)}});
+    a.streaming=false;a.status='';if(a.cur&&a.cur.trim()){a.parts.push({k:'text',text:a.cur});a.cur=''}
+    a.content=(a.parts||[]).filter(p=>p.k==='text').map(p=>p.text).join('\n\n');if(!r.done&&!a.error)a.error='This model stopped before finishing.';
+    if(m.sel===i)showAlt(owner,m,i)}
+  showAlt(owner,m,0);busy=false;updateSend();await save(owner);toast(`${m.alts.length} answers: tap the tabs to compare`)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(!b)return;const d=b.closest('.m');const m=(chat.messages||[]).find(x=>elOf(chat,x)===d);
+  if(m&&m.alts){const a=m.alts[m.sel||0];if(a&&!a.streaming)Object.assign(a,altOf(m));showAlt(chat,m,+b.dataset.alt);save(chat)}});
+function cmpLabel(){const c=(opts.compare||[]).filter(x=>x!==opts.model);$('#cmpLbl').textContent=c.length?String(c.length+1):'';$('#cmpBtn').classList.toggle('hot',c.length>0);$('#cmpBtn').title=c.length?`Comparing ${c.length+1} models: `+[opts.model,...c].map(id=>(S.models.find(x=>x.id===id)||{label:id==='auto'?'Auto':id}).label).join(', '):'Compare answers from other models'}
+async function run(text,imgs,q){const owner=chat;
   if(!chat.messages.filter(m=>!m.hidden).length){msgs.innerHTML='';setEmpty(false)}
   msgs.classList.remove('top');                          // messages present: pin them to the bottom
   const um={role:'user',content:text};if(imgs.length)um.images=imgs;if(q)um.quote=q;
   chat.messages.push(um);msgs.appendChild(userEl(um,chat.messages.length-1));log.scrollTop=log.scrollHeight;
   // compact AFTER showing your message, so it stays visible while older messages are summarised beneath it
   if(estTokens()>CTX_LIMIT*(opts.lowram?.5:.95)){busy=true;updateSend();await compact(true);busy=false;updateSend()}
-  const m={role:'assistant',content:'',parts:[],cur:'',streaming:true,hideThink:opts.think==='off',label:opts.model==='auto'?'Rivet':(S.models.find(x=>x.id===opts.model)||{}).label};
+  const m={role:'assistant',content:'',parts:[],cur:'',streaming:true,hideThink:opts.think==='off',label:opts.model==='auto'?'Qwernel':(S.models.find(x=>x.id===opts.model)||{}).label};
   const d=aiEl(m);msgs.querySelectorAll('.m.last').forEach(x=>x.classList.remove('last'));d.classList.add('last');msgs.appendChild(d);log.scrollTop=log.scrollHeight;
   owner.messages.push(m);m.partial=true;if(!owner.id)owner.id=hex();
   RUNS[owner.id]=owner;busy=true;updateSend();save(owner);
@@ -952,12 +1152,13 @@ async function run(text,imgs,q){const owner=chat;glowPulse();
   let dirty=false;const autosave=setInterval(()=>{if(dirty){dirty=false;save(owner)}},4000);
   const res=await stream({messages:wire(owner.messages),summary:chat.summary||'',perm:opts.perm,lowram:opts.lowram,smart:opts.smart,fast:opts.fast,speed:opts.fast,model:opts.model,think:opts.think,tools:opts.tools,chat_id:owner.id,private:!!owner.private},m,()=>{dirty=true;const e=elOf(owner,m);if(!e)return;meter();const nb=nearBottom(log);fillAI(e,m);if(nb)log.scrollTop=log.scrollHeight});
   clearInterval(autosave);m.streaming=false;m.status='';m.partial=!res.done;delete RUNS[owner.id];
-  if(!res.done&&!m.error)m.error='Lost the connection to Rivet mid-reply. What it did so far is saved: press Continue to carry on.';
-  if(!res.done)setTimeout(()=>reloadChat(owner),3000);   // Rivet restarted: pick up the copy it saved
+  if(!res.done&&!m.error)m.error='Lost the connection to Qwernel mid-reply. What it did so far is saved: press Continue to carry on.';
+  if(!res.done)setTimeout(()=>reloadChat(owner),3000);   // Qwernel restarted: pick up the copy it saved
   const at=owner.messages.indexOf(m);
   owner.messages.splice(at<0?owner.messages.length:at,0,...(res.added||[]).filter(x=>x.role!=='assistant'||x.tool_calls).map(x=>({...x,hidden:true})));
   if(at<0)owner.messages.push(m);
-  {const e=elOf(owner,m);if(e)fillAI(e,m)}if(chat===owner){busy=false;updateSend();meter()}if(ONPHONE&&V.on&&m.content&&chat===owner)phoneSay(m.content);await save(owner);
+  {const e=elOf(owner,m);if(e)fillAI(e,m)}if(chat===owner){busy=false;updateSend();meter()}
+  if((opts.compare||[]).filter(x=>x!==opts.model).length&&res.done&&!m.error&&chat===owner)await compareRun(owner,m);if(ONPHONE&&V.on&&m.content&&chat===owner)phoneSay(m.content);await save(owner);
   const GENERIC=/^(ready|hello|hi|hey|greeting|new chat|untitled|assist|help|chat|conversation|question|request|task)\b|ready to assist|how can i help/i;
   const users=owner.messages.filter(x=>x.role==='user'&&!x.hidden);
   // only name a chat once there's a real topic: greetings and one-word messages wait for the next message
@@ -974,12 +1175,15 @@ async function stream(body,m,paint){
   const flush=()=>{if(m.cur&&m.cur.trim())m.parts.push({k:'text',text:m.cur});m.cur=''};
   const endThink=()=>{const l=m.parts[m.parts.length-1];if(l&&l.k==='think'&&!l.secs)l.secs=Math.max(1,Math.round((Date.now()-(l.t0||Date.now()))/1000))};
   const toolPart=id=>m.parts.slice().reverse().find(p=>p.k==='tool'&&(id==null||p.id===id));
-  let r;try{r=body.__resume?await fetch('/resume?chat_id='+encodeURIComponent(body.chat_id),{headers:{'X-Vault':VT||''}}):await (body.private?vpost:post)('/chat',body)}catch(e){m.error='Rivet can\'t reach its own server. Restart the app.';paint();return{}}
+  let r;try{r=body.__resume?await fetch('/resume?chat_id='+encodeURIComponent(body.chat_id),{headers:{'X-Vault':VT||''}}):await (body.private?vpost:post)('/chat',body)}catch(e){m.error='Qwernel can\'t reach its own server. Restart the app.';paint();return{}}
   if(body.__resume&&!r.ok)return{gone:true};
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out={};curStream={chat_id:body.chat_id};
   while(true){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
     while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+2);if(!line.startsWith('data:'))continue;let e;try{e=JSON.parse(line.slice(5))}catch(x){continue}
-      if(e.label)m.label=e.label;if(e.status!==undefined){m.status=e.status;m.statusT0=e.status_t0||null}
+      if(e.plan)m.plan=e.plan;
+      if(e.ask){m.ask=e.ask;askCard(e.ask)}if(e.ask_done){if(m.ask&&m.ask.id===e.ask_done)m.ask=null;askCard(null,e.ask_done)}
+      if(e.artifact){m.arts=m.arts||[];const i=m.arts.findIndex(x=>x.path===e.artifact.path);if(i>=0)m.arts[i]=e.artifact;else m.arts.push(e.artifact);showArt(e.artifact,true)}
+      if(e.label)m.label=e.label;if(e.status!==undefined){m.status=e.status;m.statusT0=e.status_t0||null;m.codeLive=e.code_live||(/^Writing code/.test(e.status||'')?m.codeLive:null)}
       if(e.think){const l=m.parts[m.parts.length-1];if(l&&l.k==='think'&&!m.cur)l.text+=e.think;else{flush();m.parts.push({k:'think',text:e.think,t0:Date.now()})}}
       if(e.think_replace!==undefined){let l=m.parts[m.parts.length-1];if(!(l&&l.k==='think')){flush();l={k:'think',text:'',t0:Date.now()};m.parts.push(l)}l.text=e.think_replace}
       if(e.text_replace!==undefined){endThink();if(e.text_replace==='')flush();else m.cur=e.text_replace}   // '' = this text is finished; keep it, start a new block
@@ -1023,7 +1227,7 @@ async function save(c=chat){const body={...c,messages:c.messages.map(({streaming
 let all=[];
 async function loadList(){if(privMode){try{const r=await vpost('/vault/list');if(r.status===403){privLocked();return}all=await r.json()}catch(e){all=[]}drawList();return}
   try{all=await (await fetch('/chats')).json()}catch(e){all=[]}drawList()}
-// pick up chats made elsewhere (showdowns, agents, the phone) without reopening Rivet
+// pick up chats made elsewhere (showdowns, agents, the phone) without reopening Qwernel
 setInterval(async()=>{if(document.hidden||privMode)return;try{const n=await (await fetch('/chats')).json();if(JSON.stringify(n.map(c=>[c.id,c.title,c.pinned]))!==JSON.stringify((all||[]).map(c=>[c.id,c.title,c.pinned]))){all=n;drawList()}}catch(e){}},5000);
 function drawList(){const q=$('#search').value.toLowerCase(),now=Date.now()/1000;let h='',last='';
   for(const c of all.filter(c=>(c.title||'Untitled').toLowerCase().includes(q))){
@@ -1063,6 +1267,7 @@ function size(){inp.style.height='48px';inp.style.height=Math.min(240,inp.scroll
 function updateSend(){const s=$('#send');$('#pauseBtn').style.display=busy?'':'none';if(!busy){paused=false;$('#pauseBtn').innerHTML=ic('pause')}if(busy&&!inp.value.trim()&&!pending.length){s.innerHTML=ic('stop');s.title='Stop (Esc)';s.disabled=false;s.classList.add('stop')}
   else{s.innerHTML=ic('up');s.title=busy?'Queue message':'Send';s.disabled=!inp.value.trim()&&!pending.length;s.classList.remove('stop')}}
 inp.addEventListener('input',size);
+let lastWarm=0;inp.addEventListener('input',()=>{if(busy||privMode||Date.now()-lastWarm<60000||!inp.value.trim())return;lastWarm=Date.now();post('/prewarm',{model:opts.model,speed:opts.fast,text:inp.value,tools:(opts.tools||[]).length>0}).catch(()=>{})});   // 4 Dec: load the model while typing
 inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
 $('#send').onclick=()=>{if(busy&&!inp.value.trim()&&!pending.length)stop();else send()};
 function thumbs(){$('#thumbs').innerHTML=pending.map((s,i)=>`<div class="th"><img src="${s}"><button data-i="${i}">${ic('x').replace('class="i"','class="i" style="width:10px;height:10px"')}</button></div>`).join('');
@@ -1079,28 +1284,72 @@ function drawQuote(){$('#quoteBox').innerHTML=quote?`<div class="quote">${ic('re
 
 /* ================= menus ================= */
 function openMenu(id,anchor,html,bind){$$('.menu').forEach(x=>x.classList.remove('open'));const m=$(id);m.innerHTML=html;m.classList.add('open');
-  const r=anchor.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=(r.top-m.offsetHeight-8)+'px';bind(m)}
+  const r=anchor.getBoundingClientRect();m.style.maxHeight='none';             // 3 Dec: fit the screen. Open on the roomier side, scroll inside if still too tall
+  const above=r.top-30,below=innerHeight-r.bottom-30,up=m.offsetHeight<=above||above>=below;
+  m.style.maxHeight=Math.max(160,up?above:below)+'px';
+  m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=(up?r.top-m.offsetHeight-8:r.bottom+8)+'px';bind(m)}
 addEventListener('mousedown',e=>{if(!e.target.closest('.menu')&&!e.target.closest('.pill')&&!e.target.closest('#compactBtn'))$$('.menu').forEach(x=>x.classList.remove('open'))});
 function drawDock(){const d=$('#mdock');if(!d||!S.models)return;const live=new Set(S.loaded||[]);
   d.innerHTML=[{id:'auto',label:'Auto',detail:'Picks the best model for each message'}].concat(S.models).map(m=>`<button class="mp${opts.model===m.id?' on':''}" data-id="${m.id}" title="${esc(m.detail||'')}"><i class="${live.has(m.id)?'live':''}"></i>${esc(m.label)}</button>`).join('');
   d.querySelectorAll('.mp').forEach(b=>b.onclick=()=>{opts.model=b.dataset.id;store.set('model',opts.model);modelLabel()});const on=d.querySelector('.mp.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})}
-function modelLabel(){setTimeout(drawDock,0);$('#modelLbl').textContent=(opts.model==='auto'?'Auto':(S.models.find(m=>m.id===opts.model)||{label:'Auto'}).label)+(opts.lowram?' · Low RAM':'')+(opts.smart?' · Smart':'')+(opts.fast?' · Fast':'')}
+function modelLabel(){setTimeout(drawDock,0);setTimeout(()=>{try{cmpLabel()}catch(x){}},0);$('#modelLbl').textContent=(opts.model==='auto'?'Auto':(S.models.find(m=>m.id===opts.model)||{label:'Auto'}).label)+(opts.lowram?' · Low RAM':'')+(opts.smart?' · Smart':'')+(opts.fast?' · Fast':'')}
 $('#modelBtn').onclick=e=>{const items=[{id:'auto',label:'Auto',detail:'Picks the best model for each message'}].concat(S.models);
   const anchor=e.currentTarget;
   openMenu('#modelMenu',anchor,'<div class="mlabel">Model</div>'+items.map(m=>`<div class="mi${opts.model===m.id?' on':''}" data-id="${m.id}"><svg class="i ck"><use href="#i-check"/></svg><div class="tx">${esc(m.label)}<div class="d">${esc(m.detail)}</div></div></div>`).join('')+
-    `<div class="msep"></div><div class="mi${S.codex?' on':''}" data-codex><svg class="i"><use href="#i-code"/></svg><div class="tx">Codex: Rivet mode<div class="d">Codex (and the ChatGPT app's Codex tab) uses Rivet's local models. Off = back to OpenAI</div></div><span class="sw"></span></div><div class="mi${opts.fast?' on':''}" data-fast><svg class="i"><use href="#i-cpu"/></svg><div class="tx">Fast mode<div class="d">Max speed: more of the model kept in RAM (up to ~13 GB), no thinking, no double-check, short answers. Turns Smart mode off</div></div><span class="sw"></span></div><div class="mi${opts.smart?' on':''}" data-smart><svg class="i"><use href="#i-cpu"/></svg><div class="tx">Smart mode<div class="d">Any model checks its own answer for mistakes and fixes it before you see it (about 2x slower)</div></div><span class="sw"></span></div><div class="mi${opts.lowram?' on':''}" data-low><svg class="i"><use href="#i-cpu"/></svg><div class="tx">Low RAM mode<div class="d">Smaller context (32k), compacts at 50%, fewer tools, smaller images</div></div><span class="sw"></span></div>`,
+    `<div class="msep"></div><div class="mi${S.codex?' on':''}" data-codex><svg class="i"><use href="#i-code"/></svg><div class="tx">Codex: Qwernel mode<div class="d">Codex (and the ChatGPT app's Codex tab) uses Qwernel's local models. Off = back to OpenAI</div></div><span class="sw"></span></div><div class="mi${opts.fast?' on':''}" data-fast><svg class="i"><use href="#i-cpu"/></svg><div class="tx">Fast mode<div class="d">Max speed: more of the model kept in RAM (up to ~13 GB), no thinking, no double-check, short answers. Turns Smart mode off</div></div><span class="sw"></span></div><div class="mi${opts.smart?' on':''}" data-smart><svg class="i"><use href="#i-cpu"/></svg><div class="tx">Smart mode<div class="d">Any model checks its own answer for mistakes and fixes it before you see it (about 2x slower)</div></div><span class="sw"></span></div><div class="mi${opts.lowram?' on':''}" data-low><svg class="i"><use href="#i-cpu"/></svg><div class="tx">Low RAM mode<div class="d">Smaller context (32k), compacts at 50%, fewer tools, smaller images</div></div><span class="sw"></span></div>`,
   m=>m.querySelectorAll('.mi').forEach(x=>x.onclick=()=>{
     if('speed' in x.dataset){opts.speed=!opts.speed;store.set('speed',opts.speed);modelLabel();x.classList.toggle('on',opts.speed);toast(opts.speed?'Speed mode on (about 2 GB more RAM)':'Speed mode off');return}
-    if('codex' in x.dataset){const want=!S.codex;post('/codex/mode',{on:want,model:'jetson'}).then(r=>r.json()).then(r=>{S.codex=!!r.on;x.classList.toggle('on',S.codex);toast(S.codex?'Codex now uses Rivet (Jetson). Restart the Codex tab to pick it up':'Codex is back on OpenAI')}).catch(()=>toast('Could not change Codex mode'));return}
+    if('codex' in x.dataset){const want=!S.codex;post('/codex/mode',{on:want,model:'jetson'}).then(r=>r.json()).then(r=>{S.codex=!!r.on;x.classList.toggle('on',S.codex);toast(S.codex?'Codex now uses Qwernel (Jetson). Restart the Codex tab to pick it up':'Codex is back on OpenAI')}).catch(()=>toast('Could not change Codex mode'));return}
     if('fast' in x.dataset){opts.fast=!opts.fast;store.set('fast',opts.fast);if(opts.fast){opts.smart=false;store.set('smart',false)}modelLabel();x.classList.toggle('on',opts.fast);toast(opts.fast?'Fast mode on: no thinking, short answers':'Fast mode off');return}
     if('smart' in x.dataset){opts.smart=!opts.smart;if(opts.smart){opts.fast=false;store.set('fast',false)}store.set('smart',opts.smart);modelLabel();x.classList.toggle('on',opts.smart);toast(opts.smart?'Smart mode on: answers are double-checked':'Smart mode off');return}
     if('low' in x.dataset){opts.lowram=!opts.lowram;store.set('lowram',opts.lowram);modelLabel();meter();x.classList.toggle('on',opts.lowram);toast(opts.lowram?'Low RAM mode on':'Low RAM mode off');return}
     opts.model=x.dataset.id;store.set('model',opts.model);modelLabel();m.classList.remove('open')}))};
 const THINK=[['off','Off','Answers straight away'],['low','Low','A quick think first'],['medium','Medium','Balanced'],['high','High','Thinks hard. Slowest, smartest']];
 function thinkLabel(){$('#thinkLbl').textContent=opts.think==='off'?'Thinking off':'Thinking '+opts.think;$('#thinkBtn').classList.toggle('hot',opts.think!=='off')}
+// 4 Dec (the owner: "add a toggle ... and a settings app"): Settings window
+let SETS='general',SETINFO={};
+async function openSettings(sec){SETS=sec||SETS;$('#settings').style.display='flex';try{SETINFO=await (await fetch('/settings/info',{headers:{'X-Rivet':'1'}})).json()}catch(e){SETINFO={}}drawSettings()}
+function closeSettings(){$('#settings').style.display='none'}
+function tog(id,on,label,desc){return `<div class="srow"><div class="tx"><b>${label}</b><div class="d">${desc}</div></div><button class="tog${on?' on':''}" data-tog="${id}"></button></div>`}
+function sel(id,val,opts_,label,desc){return `<div class="srow"><div class="tx"><b>${label}</b><div class="d">${desc}</div></div><select class="ssel" data-sel="${id}">${opts_.map(([v,t])=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(t)}</option>`).join('')}</select></div>`}
+function drawSettings(){document.querySelectorAll('.setnav button').forEach(b=>b.classList.toggle('on',b.dataset.s===SETS));const B=$('#setBody');let h='';
+  const theme=document.documentElement.dataset.theme||'system';
+  if(SETS==='general'){h+=tog('pet',!!SETINFO.pet,'Desktop pet','The little chip bot in the corner of your screen. Click it for a mini chat.');
+    h+=sel('theme',store.get('theme','system'),[['system','Match the Mac'],['light','Light'],['dark','Dark']],'Appearance','Light, dark, or follow your Mac.');
+    h+=sel('perm',opts.perm,PERMS.map(p=>[p[0],p[1]]),'Permissions','What Qwernel may do without asking you first.');
+    h+=tog('lowram',!!opts.lowram,'Low RAM mode','Smaller context and fewer tools, for when the Mac is busy.')}
+  if(SETS==='models'){h+=sel('model',opts.model,[['auto','Auto: best model for each message']].concat(S.models.map(m=>[m.id,m.label])),'Default model','Used for new messages.');
+    h+=sel('think',opts.think,THINK.map(t=>[t[0],t[1]+' · '+t[2]]),'Thinking','How hard models think before answering.');
+    h+=tog('fast',!!opts.fast,'Fast mode','Max speed: more of the model in RAM, short answers, no thinking.');
+    h+=tog('smart',!!opts.smart,'Smart mode','Every answer is checked for mistakes before you see it (about 2x slower).');
+    h+=`<div class="srow"><div class="tx"><b>Compare</b><div class="d">${(opts.compare||[]).length?'Also answering with: '+(opts.compare||[]).map(id=>(S.models.find(m=>m.id===id)||{label:id}).label).join(', '):'Off. Use the two-column button by the message box to pick models.'}</div></div></div>`}
+  if(SETS==='memory'){h+=`<div class="srow" style="display:block"><b>What Qwernel remembers</b><div class="d">Notes it saved about you and your setup. It reads them at the start of every chat. Edit freely; one note per line. Never put passwords here.</div>
+    <textarea class="memta" id="memta" placeholder="Nothing saved yet. Tell Qwernel something like &quot;remember I use an ESP32-C3 SuperMini&quot;.">${esc(SETINFO.memory||'')}</textarea>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="sbtn2" id="memSave">Save memory</button><span class="d" id="memMsg"></span></div></div>`}
+  if(SETS==='perf'){const r=SETINFO.ram||{},gb=x=>(x/1024).toFixed(1);const eng=Object.entries(SETINFO.engines||{});
+    h+=`<div class="srow" style="display:block"><b>RAM ceiling for models: ${r.cap?gb(r.cap):'?'} of ${r.hi?gb(r.hi):'21'} GB</b><div class="d">Grows only after 2 minutes with no swapping and 30% free memory; shrinks at the first sign of swap. Never above ${r.hi?gb(r.hi):'21'} GB. Now: ${esc(r.why||'')}</div><div class="meter"><i style="width:${r.cap&&r.hi?Math.round(r.cap/r.hi*100):0}%"></i></div></div>`;
+    h+=`<div class="srow"><div class="tx"><b>Memory pressure</b><div class="d">${r.level>=4?'Critical':r.level>=2?'Warning':'Normal'} (macOS level ${r.level||1})</div></div></div>`;
+    h+=`<div class="srow"><div class="tx"><b>Loaded now</b><div class="d">${eng.length?eng.map(([m,mb])=>`${esc((S.models.find(x=>x.id===m)||{label:m}).label)}: ${mb?gb(mb)+' GB cache':'loaded'}`).join(' · '):'No model loaded (they unload after 3 idle minutes).'}</div></div></div>`}
+  if(SETS==='about'){h+=`<div class="srow"><img src="logo.svg" style="width:64px;height:64px;border-radius:16px"><div class="tx"><b>Qwernel</b><div class="d">QWERTY + kernel: a private AI that runs entirely on this Mac. ${S.models.length} models, no cloud.</div></div></div>`}
+  B.innerHTML=h;
+  B.querySelectorAll('[data-tog]').forEach(t=>t.onclick=async()=>{const k=t.dataset.tog,on=!t.classList.contains('on');t.classList.toggle('on',on);
+    if(k==='pet'){await post('/settings/pet',{on});SETINFO.pet=on;toast(on?'Pet is back':'Pet hidden')}
+    else{opts[k]=on;store.set(k,on);if(k==='fast'&&on){opts.smart=false;store.set('smart',false)}modelLabel();if(k==='fast')drawSettings()}});
+  B.querySelectorAll('[data-sel]').forEach(x=>x.onchange=()=>{const k=x.dataset.sel,v=x.value;
+    if(k==='theme'){store.set('theme',v);if(v==='system'){try{localStorage.removeItem('theme')}catch(e){}document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}else document.documentElement.dataset.theme=v}
+    else{opts[k]=v;store.set(k,v);modelLabel();try{$('#thinkLbl').textContent=(THINK.find(t=>t[0]===opts.think)||[0,'Thinking'])[1]}catch(e){}}});
+  const ms=$('#memSave');if(ms)ms.onclick=async()=>{const r=await post('/settings/memory',{text:$('#memta').value}).then(x=>x.json()).catch(()=>({error:'Could not save'}));$('#memMsg').textContent=r.error||'Saved ✓'}}
+$('#setBtn').onclick=()=>openSettings();$('#setClose').onclick=closeSettings;$('#settings').onclick=e=>{if(e.target.id==='settings')closeSettings()};
+document.querySelectorAll('.setnav button').forEach(b=>b.onclick=()=>{SETS=b.dataset.s;drawSettings()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#settings').style.display!=='none')closeSettings();if(e.metaKey&&e.key===','){e.preventDefault();openSettings()}});
+if(/[?&]settings=1/.test(location.search))setTimeout(()=>openSettings(),600);
+$('#cmpBtn').onclick=e=>{const pick=()=>openMenu('#ctxMenu',$('#cmpBtn'),'<div class="mlabel">Also answer with (up to 3)</div>'+S.models.filter(x=>x.id!==opts.model).map(x=>`<div class="mi${(opts.compare||[]).includes(x.id)?' on':''}" data-c="${x.id}"><svg class="i ck"><use href="#i-check"/></svg><div class="tx">${esc(x.label)}<div class="d">${esc((x.detail||'').split('.')[0])}</div></div></div>`).join('')+'<div class="msep"></div><div class="mi" data-c=""><div class="tx">Compare off</div></div>',
+  m=>m.querySelectorAll('[data-c]').forEach(it=>it.onclick=()=>{const id=it.dataset.c;let c=(opts.compare||[]).slice();
+    if(!id)c=[];else if(c.includes(id))c=c.filter(x=>x!==id);else if(c.length<3)c.push(id);else{toast('Up to 3 extra models');return}
+    opts.compare=c;store.set('compare',c);cmpLabel();if(id)pick();else m.classList.remove('open')}));pick()};
 $('#thinkBtn').onclick=e=>openMenu('#thinkMenu',e.currentTarget,'<div class="mlabel">Thinking</div>'+THINK.map(t=>`<div class="mi${opts.think===t[0]?' on':''}" data-v="${t[0]}"><svg class="i ck"><use href="#i-check"/></svg><div class="tx">${t[1]}<div class="d">${t[2]}</div></div></div>`).join(''),
   m=>m.querySelectorAll('.mi').forEach(x=>x.onclick=()=>{opts.think=x.dataset.v;store.set('think',opts.think);thinkLabel();m.classList.remove('open')}));
-const TOOLINFO={web:['web','Search, read pages, weather, Wikipedia'],files:['file','Read your files, unzip archives'],code:['code','Write and run code in the workspace'],
+const TOOLINFO={'3d':['cpu','Make 3D models (OpenSCAD, Blender), STL for printing'],electronics:['cpu','Pin maps, parts, board tests, compile and flash'],web:['web','Search, read pages, weather, Wikipedia'],files:['file','Read your files, unzip archives'],code:['code','Write and run code in Code Studio'],
   toolbox:['box','Calculator, units, notes, clipboard, Mac info'],agents:['users','Helper agents on other models'],overdrive:['bolt','Plan, build, run and fix a whole project'],mac:['mouse','See the screen, click, control apps'],schedule:['clock','Reminders and tasks at set times, once or repeating']};
 function toolCount(){$('#toolCount').textContent=opts.tools.length||'';$('#toolsBtn').classList.toggle('hot',opts.tools.length>0)}
 function toolsMenu(anchor){const keys=Object.keys(S.groups);const allOn=keys.every(k=>opts.tools.includes(k));
@@ -1112,7 +1361,7 @@ function toolsMenu(anchor){const keys=Object.keys(S.groups);const allOn=keys.eve
 $('#toolsBtn').onclick=e=>toolsMenu(e.currentTarget);
 
 /* ================= permission modes ================= */
-const PERMS=[['auto','Auto','Rivet handles permission decisions: edits, runs code and opens apps; asks before clicking or typing',true],
+const PERMS=[['auto','Auto','Qwernel handles permission decisions: edits, runs code and opens apps; asks before clicking or typing',true],
   ['manual','Manual','Always ask before making changes'],['edits','Accept edits','Automatically accept all file edits; asks before running code or controlling the Mac'],
   ['plan','Plan','Read and research only, then give a step-by-step plan before making changes'],['bypass','Bypass permissions','Accepts everything without asking']];
 function permLabel(){const p=PERMS.find(x=>x[0]===opts.perm)||PERMS[0];$('#permLbl').textContent=p[1];const b=$('#permBtn');b.className='pill'+(opts.perm==='bypass'?' bypass':opts.perm==='plan'?' plan':'')}
@@ -1142,10 +1391,13 @@ async function resumeIfRunning(){
   {const e=elOf(owner,m);if(e)fillAI(e,m)}curResume=null;if(chat===owner){busy=false;updateSend();meter()}await save(owner);if(!res.done&&!res.gone)setTimeout(()=>reloadChat(owner),3000);next()}
 
 /* ================= right panel: workspace + side chat ================= */
-function openRight(t){if(typeof ONPHONE!=='undefined'&&ONPHONE&&t==='ws')return;document.body.classList.add('rp');$$('.rtab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));$$('.rpane').forEach(x=>x.classList.toggle('on',x.id==='pane-'+t));
+function openRight(t){document.body.classList.toggle('art',t==='art');if(typeof ONPHONE!=='undefined'&&ONPHONE&&t==='ws')return;document.body.classList.add('rp');$$('.rtab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));$$('.rpane').forEach(x=>x.classList.toggle('on',x.id==='pane-'+t));
   if(t==='ws'&&!$('#wsframe').src)$('#wsframe').src=S.workspace;$('#wsBtn').classList.toggle('on',t==='ws');$('#scBtn').classList.toggle('on',t==='sc');if(t==='sc')$('#sin').focus()}
 function closeRight(){document.body.classList.remove('rp');$('#wsBtn').classList.remove('on');$('#scBtn').classList.remove('on')}
-$$('.rtab').forEach(b=>b.onclick=()=>openRight(b.dataset.t));$('#rclose').onclick=closeRight;
+$$('.rtab').forEach(b=>b.onclick=()=>openRight(b.dataset.t));
+$('#artReload').onclick=()=>{const f=$('#artframe');if(f.src)f.src=f.src.split('?')[0]+'?r='+Date.now()};
+$('#artOpen').onclick=()=>{if(ART)window.open(artURL(ART.path),'_blank')};
+$('#artCode').onclick=()=>{if(ART)openRight('ws')};$('#rclose').onclick=closeRight;
 /* ---- live agents panel ---- */
 let agSel=null;
 async function agPoll(){let L=[];try{L=await (await fetch('/agents')).json()}catch(e){}
@@ -1169,7 +1421,7 @@ async function agPoll(){let L=[];try{L=await (await fetch('/agents')).json()}cat
     if(a.status==='running'&&P.length&&P[P.length-1].k==='user')frag.appendChild(aiEl({parts:[],label:a.name||'Agent',streaming:true,status:'Thinking'},{noacts:true}));
     g.innerHTML='';g.appendChild(frag);if(nb)g.scrollTop=1e9;return}
   const box=$('#aglist');
-  if(!L.length){box.innerHTML='<div class="d" style="padding:20px;opacity:.6">No agents yet. Ask Rivet to use agents for a job, and pick models if you like.</div>';return}
+  if(!L.length){box.innerHTML='<div class="d" style="padding:20px;opacity:.6">No agents yet. Ask Qwernel to use agents for a job, and pick models if you like.</div>';return}
   if(box.querySelector('.d[style]'))box.innerHTML='';
   const agKind=a=>a.status==='done'?'ok':a.status==='failed'?'bad':kindOf('',(a.last||'').replace(/^Thinking.*/i,'think'));
   const seen=new Set();
@@ -1249,20 +1501,20 @@ else{$('#mic').onmousedown=micOn;$('#mic').onmouseup=micOff;$('#mic').onmouselea
 /* ================= phone ================= */
 if(ONPHONE){document.body.classList.add('onphone');document.body.classList.add('noside')}
 async function phoneMenu(anchor){let p=await (await fetch('/phone')).json().catch(()=>({}));
-  let h=`<div class="mi${p.on?' on':''}" data-t><svg class="i"><use href="#i-phone"/></svg><div class="tx">Phone access<div class="d">${p.relay?'Use Rivet from your phone anywhere over the internet':'Use Rivet from your phone on the same Wi-Fi'}</div></div><span class="sw"></span></div>`;
+  let h=`<div class="mi${p.on?' on':''}" data-t><svg class="i"><use href="#i-phone"/></svg><div class="tx">Phone access<div class="d">${p.relay?'Use Qwernel from your phone anywhere over the internet':'Use Qwernel from your phone on the same Wi-Fi'}</div></div><span class="sw"></span></div>`;
   if(p.on&&p.url){const q=qrcode(0,'M');q.addData(p.url);q.make();
     h+=`<div class="qr"><img src="${q.createDataURL(6,2)}" alt="QR code"></div><div class="phonetxt">${p.relay?'Works anywhere, even on cellular. ':''}Scan with your phone's camera, then tap <b>Add to Home Screen</b> in Safari's share menu to make it an app.<br><code>${esc(p.url)}</code>${p.relay?'<br><span class="warn">Keep this link private — anyone with it gets full access.</span>':''}</div>
       <div class="msep"></div><div class="mi" data-new><svg class="i"><use href="#i-retry"/></svg><div class="tx">New link<div class="d">Signs out every phone that's paired now</div></div></div>`}
   else if(p.on)h+='<div class="phonetxt">Starting up...</div>';
-  else h+='<div class="phonetxt">Off. Nothing outside this Mac can reach Rivet.</div>';
+  else h+='<div class="phonetxt">Off. Nothing outside this Mac can reach Qwernel.</div>';
   openMenu('#phoneMenu',anchor,h,m=>{m.querySelectorAll('.mi').forEach(x=>x.onclick=async()=>{
     const body='new' in x.dataset?{new_key:true}:{on:!p.on};await post('/phone',body).catch(()=>{});
-    m.innerHTML='<div class="phonetxt">Restarting Rivet\'s server...</div>';
+    m.innerHTML='<div class="phonetxt">Restarting Qwernel\'s server...</div>';
     for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,500));try{await fetch('/state');break}catch(e){}}
     phoneMenu(anchor)})});
   const mm=$('#phoneMenu'),r=anchor.getBoundingClientRect();mm.style.top=Math.max(8,r.top-mm.offsetHeight-8)+'px'}
 $('#phoneBtn').onclick=e=>phoneMenu(e.currentTarget);
-/* phone voice: the phone's own speech, since Rivet's voice plays on the Mac */
+/* phone voice: the phone's own speech, since Qwernel's voice plays on the Mac */
 function phoneSay(t){if(!('speechSynthesis' in window))return;speechSynthesis.cancel();
   const clean=t.replace(/```[\s\S]*?```/g,' ').replace(/\$\$[\s\S]*?\$\$/g,' ').replace(/[*_#`>|$\\]/g,'');
   for(const part of clean.match(/[^.!?]+[.!?]*/g)||[]){const u=new SpeechSynthesisUtterance(part.trim());u.rate=1.02;speechSynthesis.speak(u)}}
